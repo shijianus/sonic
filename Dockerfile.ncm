@@ -1,7 +1,7 @@
 # Internal NetEase Protocol Sidecar (Pinned @neteasecloudmusicapienhanced/api@4.41.1, MIT License)
 # Strictly internal to Docker Compose network; VIP unblock (`ENABLE_UNBLOCK`) disabled by default.
-# Same Node base digest as the verified 2026-11-02 engine build; no base upgrade.
-FROM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914
+# Pin the same Node 22.22.2 digest as the Engine and .nvmrc.
+FROM node:22.22.2-alpine@sha256:8ea2348b068a9544dae7317b4f3aafcdc032df1647bb7d768a05a5cad1a7683f
 WORKDIR /app
 COPY .nvmrc /tmp/.nvmrc
 RUN node --version && node -e "require('node:assert/strict').equal(process.versions.node, require('node:fs').readFileSync('/tmp/.nvmrc','utf8').trim())"

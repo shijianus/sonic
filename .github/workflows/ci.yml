@@ -398,6 +398,9 @@ jobs:
   browser-e2e:
     name: Browser E2E (${{ matrix.suite }})
     needs: quality
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:

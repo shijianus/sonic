@@ -3,12 +3,12 @@
 # Stage 1 builds the production SPA from the committed pnpm lockfile.
 # Stage 2 bundles the Node engine from source.
 # Stage 3 contains only runtime artefacts and runs as a non-root user.
-# Base pinned to the node:22-alpine digest verified by the 2026-11-02 staging build.
+# Base pins Node 22.22.2 to match .nvmrc; digest read from the official Docker Hub tag.
 # Release callers MUST first run, from the fully extracted archive:
 # node scripts/release-inputs.mjs --verify release.json --index release-files.json
 # The frontend stage is partial; its supplied release metadata is not a hash check.
 
-FROM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS frontend
+FROM node:22.22.2-alpine@sha256:8ea2348b068a9544dae7317b4f3aafcdc032df1647bb7d768a05a5cad1a7683f AS frontend
 COPY .nvmrc /tmp/.nvmrc
 RUN node --version && node -e "require('node:assert/strict').equal(process.versions.node, require('node:fs').readFileSync('/tmp/.nvmrc','utf8').trim())"
 ARG PNPM_VERSION=10.34.5
@@ -38,7 +38,7 @@ RUN set -eu; \
       node -e 'require("node:fs").writeFileSync("dist/release.json",JSON.stringify({schemaVersion:1,baseCommit:"unknown",sourceDigest:"unknown",releaseId:"unknown",buildTime:"unknown",dirty:true})+"\n")'; \
     fi
 
-FROM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS engine
+FROM node:22.22.2-alpine@sha256:8ea2348b068a9544dae7317b4f3aafcdc032df1647bb7d768a05a5cad1a7683f AS engine
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -50,7 +50,7 @@ COPY scripts/recommend-recovery-guard.mjs ./scripts/
 COPY --from=frontend /app/player/dist/release.json ./dist/release.json
 RUN npm run build:engine -- --partial-docker-stage
 
-FROM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS runtime
+FROM node:22.22.2-alpine@sha256:8ea2348b068a9544dae7317b4f3aafcdc032df1647bb7d768a05a5cad1a7683f AS runtime
 ARG SONIC_RELEASE_COMMIT=unknown
 ARG SONIC_BUILD_TIME=
 ARG SONIC_RELEASE_ID=unknown
