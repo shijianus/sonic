@@ -62,7 +62,7 @@ npm run test:playback:gateway
 1. 在完整解压目录、任何 Docker build **之前**执行带 `--index` 的核验；staging 构建脚本必须先调用此 Node-only helper。后续根目录已有运行结果时，可用 `node scripts/write-release-manifest.mjs --digest` 重新算全量源摘要，但这不能替代首次严格解压核验。
 2. 从同一 `release.json` 取 `baseCommit` → `SONIC_RELEASE_COMMIT`、`sourceDigest` → `SONIC_SOURCE_DIGEST`、`releaseId` → `SONIC_RELEASE_ID`、`buildTime` → `SONIC_BUILD_TIME`、`dirty` → `SONIC_RELEASE_DIRTY`，全部传给 Docker build；参见 [回滚手册 §2](../RUNBOOK-ROLLBACK.md#2-部署前强制检查清单)。不得把新构建时间/旧 SHA 拼接成另一份身份。
 3. Docker 前端 stage 只有 `player` 和 manifest helpers。`--partial-docker-stage` 明确只复制传入身份并输出警告，不冒充全源码摘要对比；普通 writer（包括 `--digest`）始终重算并核对任何传入摘要。
-4. 两份 Dockerfile 保留已在 2026-11-02 staging 构建使用的同一 `node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914`。旧记录不证明补丁版本相符；构建须核对镜像内 Node 与 `.nvmrc`，不符即停止，由维护人提供已验证的匹配 digest，不能改用浮动标签。前端 frozen pnpm lock、引擎 `npm ci`。NCM 侧车从独立的 `ncm-sidecar/package-lock.json` 安装 `4.41.1` 与传递依赖。启用 `ncm` profile 时核对 Engine 报告的侧车健康状态并保留侧车镜像 digest。
+4. 两份 Dockerfile 已按 2026-12-31 官方 Docker Hub 的精确版本标签，固定为 `node:22.22.2-alpine@sha256:8ea2348b068a9544dae7317b4f3aafcdc032df1647bb7d768a05a5cad1a7683f`，与 `.nvmrc` 一致。旧 digest 实际为 Node 22.23.4，本轮远端构建因版本不符被正确阻断；新候选仍须通过镜像内版本断言及完整容器验证，不能改用浮动标签。前端 frozen pnpm lock、引擎 `npm ci`。NCM 侧车从独立的 `ncm-sidecar/package-lock.json` 安装 `4.41.1` 与传递依赖。启用 `ncm` profile 时核对 Engine 报告的侧车健康状态并保留侧车镜像 digest。
 5. `docker-compose.yml` 的两个 build context 都是包根目录，两份 Dockerfile 必须存在。仅做结构验证可用 `docker compose --env-file /dev/null config --no-interpolate --no-env-resolution --quiet`，不读取 `.env`。真实 build/run 需运维在源码包之外保管并按部署方式提供配置/密钥；不要把配置回打入包。
 6. 构建后核对 OCI labels、前端 `release.json`、Engine health 的五个身份值。安装/编译通过不等于 UI、音频、真实上游或当前服务回滚通过；相应浏览器和运行环境证据单列。
 
