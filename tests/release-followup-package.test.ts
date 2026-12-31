@@ -655,7 +655,8 @@ describe('complete, secret-safe release source packages', { timeout: 30_000 }, (
   });
 
   it('uses only the evidenced Node base digest and an explicitly partial frontend metadata step', () => {
-    const expected = 'node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914';
+    // Official Docker Hub node:22.22.2-alpine tag, checked 2026-12-31.
+    const expected = 'node:22.22.2-alpine@sha256:8ea2348b068a9544dae7317b4f3aafcdc032df1647bb7d768a05a5cad1a7683f';
     for (const file of ['Dockerfile', 'Dockerfile.ncm']) {
       const source = readFileSync(join(repo, file), 'utf8');
       const bases = [...source.matchAll(/^FROM (\S+)/gm)].map(match => match[1]);
