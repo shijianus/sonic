@@ -9,8 +9,8 @@ import { useI18n } from 'vue-i18n'
 import {
   transformAlbumDetail,
   transformSearchSongs,
+  transformSong,
   extractArray,
-  normalizeDurationMs,
   type SongData,
 } from '@/utils/transformers'
 import { formatCoverUrl } from '@/utils/imageUrl'
@@ -68,19 +68,9 @@ const load = async (id: number) => {
     }
 
     if (Array.isArray(songs) && songs.length) {
-      state.songs = songs.map((s: any) => ({
-        id: s?.id || 0,
-        name: s?.name || '',
-        artist: Array.isArray(s?.ar)
-          ? s.ar.map((a: any) => a.name).join(' / ')
-          : Array.isArray(s?.artists)
-            ? s.artists.map((a: any) => a.name).join(' / ')
-            : state.info.artist,
-        album: state.info.name,
-        albumId: id,
-        duration: normalizeDurationMs(s?.dt ?? s?.duration ?? 0),
-        cover: state.info.coverImgUrl,
-        liked: false,
+      state.songs = songs.map((s: any) => transformSong({
+        ...s,
+        al: s?.al || { id, name: state.info.name, picUrl: state.info.coverImgUrl },
       }))
     }
 

@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test'
-import { test, expect, getAudio, expectPaused, expectPlaying, horizontalOverflow } from '../fixtures'
+import { test, expect, getAudio, expectPaused, expectPlaying, horizontalOverflow, holdTrackStream } from '../fixtures'
 
 async function expectCompleteText(locator: Locator, text: string) {
   await expect(locator).toHaveText(text)
@@ -57,10 +57,7 @@ for (const width of [360, 390]) {
     }
 
     test('slow URL load → mini Cancel → late successful response never autoplays', async ({ page }, testInfo) => {
-      let release!: () => void
-      const responseGate = new Promise<void>(resolve => { release = resolve })
-      let requested = false
-      let delivered = false
+      const old = await holdTrackStream(page, '9001')
       let cancelled = false
       const streamRequestsAfterCancel: string[] = []
       page.on('request', request => {
@@ -73,15 +70,9 @@ for (const width of [360, 390]) {
         songs: [{ id: 9001, name: 'Slow mobile track', ar: [{ id: 1, name: 'Fixture' }], dt: 20000 }], songCount: 1,
         playlists: [], playlistCount: 0, mvs: [], mvCount: 0,
       } } }))
-      await page.route('**/api/song/url/v1?**', async route => {
-        requested = true
-        await responseGate
-        await route.fulfill({ json: { data: [{ url: '/api/music/stream?id=9001' }] } })
-        delivered = true
-      })
       await page.goto('/#/search?q=release-slow-mobile')
       await page.getByTestId('search-song-results').getByTestId('song-row-9001').click()
-      await expect.poll(() => requested).toBe(true)
+      await old.waitForRequest()
       const toggle = page.locator('.miniplayer-root').getByTestId('player-toggle')
       await expect(toggle).toBeEnabled()
       await expect(toggle).toHaveAttribute('aria-label', 'Cancel')
@@ -92,8 +83,7 @@ for (const width of [360, 390]) {
       cancelled = true
       await expect(toggle).toHaveAttribute('aria-label', 'Play')
       await expect(toggle).toHaveAttribute('aria-busy', 'false')
-      release()
-      await expect.poll(() => delivered).toBe(true)
+      await old.deliver()
       // Allow both the late URL handler and any accidental media-start callback to settle.
       await page.waitForTimeout(1200)
       await expectPaused(page)

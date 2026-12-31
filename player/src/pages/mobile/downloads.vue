@@ -104,7 +104,6 @@ const toSongList = (items: typeof downloads.value): Song[] => {
       album: d.album,
       duration: (d.duration || 0) * 1000,
       cover: d.cover,
-      url: URL.createObjectURL(d.file),
       isLocal: true,
       qualityBadge: badge,
       qualities: [
@@ -133,7 +132,8 @@ const playSingle = (_item: any, index: number) => {
 }
 
 const isCurrentPlaying = (item: any) => {
-  return String(audioStore.currentSong?.id || '') === String(item.id || '')
+  const current = audioStore.currentSong
+  return !!current?.isLocal && String(current.id) === String(item.id)
 }
 
 const handleExport = (item: any) => {
@@ -284,10 +284,10 @@ const confirmDelete = async () => {
           </div>
 
           <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
               <h4
                 :title="item.name"
-                class="line-clamp-1 text-sm font-semibold text-primary transition-colors"
+                class="min-w-0 wrap-anywhere text-sm font-semibold text-primary transition-colors"
                 :class="{ 'font-bold': isCurrentPlaying(item) }"
               >
                 {{ item.name }}
@@ -305,7 +305,7 @@ const confirmDelete = async () => {
                 {{ getParsedMeta(item).displayTag }}
               </span>
             </div>
-            <p class="truncate text-xs text-primary/50 mt-0.5">
+            <p class="wrap-anywhere text-xs text-primary/50 mt-0.5">
               {{ item.artist }}
               <span v-if="item.album"> · 《{{ item.album }}》</span>
             </p>

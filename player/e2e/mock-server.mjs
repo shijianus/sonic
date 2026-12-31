@@ -15,7 +15,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const DIST_DIR = path.resolve(__dirname, '../dist')
+const DIST_DIR = path.resolve(__dirname, process.env.E2E_DIST_DIR || '../dist')
 const PORT = Number(process.env.E2E_PORT || 4173)
 const HOST = '127.0.0.1'
 

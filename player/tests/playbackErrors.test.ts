@@ -19,10 +19,11 @@ describe('播放错误分类', () => {
 
   it('解码/媒体源解析失败归为 source', () => {
     expect(classifyPlaybackError(mediaError(3))).toBe('source')
+    expect(classifyPlaybackError(mediaError(4))).toBe('source')
+    expect(classifyPlaybackError(new Error('HTTP 404'))).toBe('source')
   })
 
-  it('源不支持或 403/404 归为版权受限', () => {
-    expect(classifyPlaybackError(mediaError(4))).toBe('copyright')
+  it('只有明确拒绝时才提示版权受限', () => {
     expect(classifyPlaybackError(new Error('HTTP 403'))).toBe('copyright')
     expect(classifyPlaybackError(new Error('copyright restricted'))).toBe('copyright')
   })
@@ -82,14 +83,15 @@ describe('播放错误 HTTP 诊断', () => {
     vi.stubGlobal('fetch', fetchMock)
     for (const [status, message, kind] of [
       [503, 'The music service is degraded. Please retry later.', 'stream-degraded-fail'],
-      [404, '当前曲目暂无可用音源或受版权限制', 'track-fail'],
+      [404, 'This audio source is unavailable. Try another track.', 'track-fail'],
+      [502, 'The music service is degraded. Please retry later.', 'stream-degraded-fail'],
       [429, 'The music service is busy (rate limited). Please retry in a moment.', null],
       [403, 'This track is unavailable due to copyright restrictions.', null],
     ] as const) {
       const res = response(status)
       fetchMock.mockResolvedValueOnce(res.value)
       await diagnose()
-      expect(report).toHaveBeenLastCalledWith(expect.any(Event), message)
+      expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ code: 4 }), message)
       expect(res.cancel).toHaveBeenCalledOnce()
       if (kind) expect(gateway.markStreamFailure).toHaveBeenLastCalledWith(kind, message)
     }
@@ -104,8 +106,18 @@ describe('播放错误 HTTP 诊断', () => {
     i18n.global.locale.value = locale
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(503).value))
     await diagnose()
-    expect(report).toHaveBeenLastCalledWith(expect.any(Event), message)
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ code: 4 }), message)
     expect(message).not.toContain('player.playbackError')
+  })
+
+  it('同源接口误返回网页时提示配置错误，不归咎于版权', async () => {
+    const { diagnose, report } = await setup()
+    const html = response(200)
+    html.value.headers.set('content-type', 'text/html; charset=UTF-8')
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(html.value))
+    await diagnose()
+    expect(report).toHaveBeenCalledWith(expect.anything(), 'The music API returned no audio. Check the gateway configuration.')
+    expect(html.cancel).toHaveBeenCalledOnce()
   })
 
   it('同曲停止后迟到的503不覆盖状态，同时取消旧响应体', async () => {

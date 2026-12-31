@@ -4,7 +4,7 @@
 
 import { handleOptions, jsonResponse } from '../../../_lib/http';
 import { checkEngineAccess, evaluateGatewayRateLimit, buildRateLimitErrorResponse } from '../../../_lib/sonic/security';
-import { isSourceEnabledByPolicy } from '../../../_lib/sonic/licensing';
+import { isSourceEnabledByPolicy, resolveSongSourceIdentity } from '../../../_lib/sonic/licensing';
 import { recordLicensingBlockMetric } from '../../../_lib/sonic/observability';
 import { resolvePlayableStream } from '../../../_lib/sonic/native-protocols';
 import type { AppEnv } from '../../../_lib/types';
@@ -23,15 +23,14 @@ export async function onRequest({ request, env }: { request: Request; env: AppEn
   if (!rl.allowed) return buildRateLimitErrorResponse(rl);
 
   const url = new URL(request.url);
-  const id = url.searchParams.get('id') || '';
-  const source = url.searchParams.get('source') || 'netease';
+  const { id, source } = resolveSongSourceIdentity(url.searchParams.get('source'), url.searchParams.get('id'));
   const quality = url.searchParams.get('quality') || url.searchParams.get('br') || '320';
   const title = url.searchParams.get('title') || '';
   const artist = url.searchParams.get('artist') || '';
   const durationStr = url.searchParams.get('duration');
   const durationSec = durationStr ? parseFloat(durationStr) : undefined;
   const allowTrial = url.searchParams.get('allowTrial') !== '0';
-  const nocache = url.searchParams.has('nocache');
+  const nocache = url.searchParams.get('nocache') === '1';
 
   if (!id && !title) {
     return jsonResponse(
@@ -40,16 +39,15 @@ export async function onRequest({ request, env }: { request: Request; env: AppEn
     );
   }
 
-  const normSource = source.trim().toLowerCase();
-  if (normSource !== 'sonic' && !isSourceEnabledByPolicy(normSource, env)) {
-    recordLicensingBlockMetric(normSource);
+  if (!isSourceEnabledByPolicy(source, env)) {
+    recordLicensingBlockMetric(source);
     return jsonResponse(
       {
         brand: 'Sonic',
         ok: false,
         error: {
           code: 'SOURCE_DISABLED_BY_POLICY',
-          message: `Source '${normSource}' is disabled by server content policy`,
+          message: `Source '${source}' is disabled by server content policy`,
         },
       },
       { status: 403, headers: { 'Cache-Control': 'no-store' } },
@@ -70,6 +68,13 @@ export async function onRequest({ request, env }: { request: Request; env: AppEn
     },
     env,
   );
+
+  if (resolved && (resolved.transient || resolved.degraded) && !resolved.url) {
+    return jsonResponse(
+      { brand: 'Sonic', ok: false, error: { code: 'STREAM_TEMPORARILY_UNAVAILABLE', message: 'Stream provider unavailable' } },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
 
   if (!resolved || !resolved.url) {
     return jsonResponse(

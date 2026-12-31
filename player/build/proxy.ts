@@ -16,12 +16,13 @@ export function createProxy(list: ProxyList = []) {
     const httpsRE = /^https:\/\//
     const isHttps = httpsRE.test(target)
 
-    // https://github.com/http-party/node-http-proxy#options
+    // Sonic 网关本身挂在 /api；仅当目标已含该前缀时才剥离，避免 /api/api。
+    const keepApi = prefix === '/api' && !new URL(target).pathname.replace(/\/+$/, '').endsWith('/api')
     ret[prefix] = {
-      target: target,
+      target,
       changeOrigin: true,
       ws: true,
-      rewrite: path => path.replace(new RegExp(`^${prefix}`), ''),
+      rewrite: path => keepApi ? path : path.slice(prefix.length),
       // https is require secure=false
       ...(isHttps ? { secure: false } : {}),
     }

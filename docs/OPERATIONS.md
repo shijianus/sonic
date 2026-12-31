@@ -5,9 +5,11 @@
 ## 1. 部署拓扑
 
 - **Cloudflare Pages**：静态 SPA + `functions/` 边缘网关；面向公网，承载 OAuth 回调、API Key 校验、边缘缓存与降级。
-- **Linux VPS `sonic-engine`**：Node.js 22.13+，监听 `8080`，默认只绑定 `127.0.0.1`；所有 `/api`、`/proxy`、`/palette` 路由强制要求 `X-Sonic-Engine-Key`。
+- **Linux VPS `sonic-engine`**：Node.js `22.22.2`（与 `.nvmrc` 一致），监听 `8080`，默认只绑定 `127.0.0.1`；所有 `/api`、`/proxy`、`/palette` 路由强制要求 `X-Sonic-Engine-Key`。
 - **`ncm-api`**：网易云协议侧车，仅在 Compose 内部网络 `sonic-internal:3000` 可达，不映射宿主端口。
 - **数据卷**：`sonic-data` → `/app/data`，保存 `sonic-recommend.sqlite`。
+
+开发、CI 与镜像验收固定使用 `.nvmrc` 的 Node 补丁版本和 pnpm `10.34.5`，分别按根 `package-lock.json` 与 `player/pnpm-lock.yaml` 安装。其他满足根 `engines` 的 Node 版本仅用于本机诊断；不能替代固定环境验收。镜像内版本必须实测，历史基础镜像摘要不代表已经匹配。
 
 ## 2. 必需配置与密钥生成
 

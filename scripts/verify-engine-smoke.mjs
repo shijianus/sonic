@@ -63,8 +63,7 @@ if (environment === 'production') {
   assert.equal(full.status, 403, 'Synthetic test audio must be disabled in production');
   await full.body?.cancel();
   console.log(`Production engine smoke passed for ${manifest.releaseId}: release identity, gated health, SQLite and synthetic audio disabled`);
-  process.exit(0);
-}
+} else {
 assert.equal(full.status, 200);
 const audio = Buffer.from(await full.arrayBuffer());
 assert.equal(audio.toString('ascii', 0, 4), 'RIFF');
@@ -81,3 +80,4 @@ assert.equal(invalidRange.headers.get('content-range'), `bytes */${audio.length}
 await invalidRange.body?.cancel();
 
 console.log(`Engine smoke passed for ${manifest.releaseId}: release identity, gated health, SQLite and WAV 200/206/416`);
+}

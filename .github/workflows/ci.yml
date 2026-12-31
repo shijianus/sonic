@@ -32,14 +32,18 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Enable pinned pnpm
         run: |
           corepack enable
           corepack prepare pnpm@10.34.5 --activate
+          node --version
+          node -e "require('node:assert/strict').equal(process.versions.node, require('node:fs').readFileSync('.nvmrc', 'utf8').trim())"
+          npm --version
           pnpm --version
+          test "$(pnpm --version)" = '10.34.5'
 
       - name: Install root dependencies (lockfile)
         run: npm ci
@@ -81,11 +85,32 @@ jobs:
       - name: Observability and alerting self-check
         run: npm run test:observability
 
-      - name: Player unit tests
+      - name: Root playback recovery, stream and configuration tests
+        id: playback-root
+        run: |
+          npm exec -- vitest list tests/playable-stream-recovery.test.ts tests/release-followup-stream.test.ts tests/config-parity.test.ts --no-static-parse --maxWorkers=1 --pool=threads --json="$RUNNER_TEMP/playback-discovered.json"
+          status=0
+          npm run test:playback:root -- --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/playback.json" || status=$?
+          node scripts/check-playback-run.mjs root "$RUNNER_TEMP/playback.json" "$status" "$RUNNER_TEMP/playback-discovered.json"
+
+      - name: Upload root playback discovery and execution reports
+        if: ${{ !cancelled() && (steps.playback-root.outcome == 'success' || steps.playback-root.outcome == 'failure') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: root-playback-report
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/playback-discovered.json
+            ${{ runner.temp }}/playback.json
+          retention-days: 7
+
+      - name: Player unit tests (includes the playback subset)
         run: pnpm --dir player test
 
       - name: Frontend + asset build
-        run: npm run build
+        run: |
+          npm run build
+          git diff --exit-code HEAD -- player/src/auto-import/imports.d.ts player/src/auto-import/components.d.ts
 
       - name: Verify complete release inputs and package
         run: |
@@ -131,7 +156,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
 
       - uses: docker/setup-buildx-action@v3
 
@@ -371,8 +396,12 @@ jobs:
           docker logs "$NAME"
 
   browser-e2e:
-    name: Browser E2E (mocked gateway, real media element)
+    name: Browser E2E (${{ matrix.suite }})
     needs: quality
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [mock, gateway]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     container:
@@ -384,14 +413,18 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Enable pinned pnpm
         run: |
           corepack enable
           corepack prepare pnpm@10.34.5 --activate
+          node --version
+          node -e "require('node:assert/strict').equal(process.versions.node, require('node:fs').readFileSync('.nvmrc', 'utf8').trim())"
+          npm --version
           pnpm --version
+          test "$(pnpm --version)" = '10.34.5'
 
       - name: Install root dependencies (lockfile)
         run: npm ci
@@ -399,7 +432,8 @@ jobs:
       - name: Install player dependencies (lockfile)
         run: pnpm --dir player install --frozen-lockfile
 
-      - name: Build frontend for E2E
+      - name: Build frontend for Mock E2E
+        if: matrix.suite == 'mock'
         run: pnpm --dir player build
 
       - name: Verify the lockfile's Playwright Chromium launches
@@ -422,19 +456,36 @@ jobs:
           }
           NODE
 
-      # e2e/mock-server.mjs 提供确定性 /api Mock 与本地生成的 20s WAV；
-      # 本作业验证前端行为，不代表真实 CDN/OAuth/上游音源已验收。
-      - name: Run browser E2E
+      # Independent local suites: Mock WAV and Pages Functions with synthetic only.
+      - name: Run browser E2E and require desktop/mobile evidence
         id: browser
         timeout-minutes: 20
-        run: pnpm --dir player exec playwright test
+        run: |
+          case "${{ matrix.suite }}" in
+            mock) PLAYWRIGHT_JSON_OUTPUT_NAME="$RUNNER_TEMP/browser-discovered.json" pnpm --dir player exec playwright test --list --reporter=json ;;
+            gateway) PLAYWRIGHT_JSON_OUTPUT_NAME="$RUNNER_TEMP/browser-discovered.json" npm run test:playback:gateway -- --list --reporter=json ;;
+            *) exit 1 ;;
+          esac
+          set +e
+          case "${{ matrix.suite }}" in
+            mock) pnpm --dir player exec playwright test ;;
+            gateway) npm run test:playback:gateway ;;
+            *) exit 1 ;;
+          esac 2>&1 | tee "$RUNNER_TEMP/browser-run.log"
+          runner_status=("${PIPESTATUS[@]}")
+          set -e
+          test "${runner_status[1]}" -eq 0
+          node scripts/check-playback-run.mjs "${{ matrix.suite }}" player/e2e-results/results.json "${runner_status[0]}" "$RUNNER_TEMP/browser-discovered.json" "$RUNNER_TEMP/browser-run.log"
 
       - name: Upload Playwright report
         if: ${{ !cancelled() && (steps.browser.outcome == 'success' || steps.browser.outcome == 'failure') }}
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.suite }}
+          if-no-files-found: error
           path: |
+            ${{ runner.temp }}/browser-discovered.json
+            ${{ runner.temp }}/browser-run.log
             player/e2e-report
             player/e2e-results
           retention-days: 7

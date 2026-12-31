@@ -17,6 +17,7 @@ import {
   getAllowedMediaDomains,
   isSourceEnabledByPolicy,
   normalizeSourceId,
+  resolveSongSourceIdentity,
 } from '../../_lib/sonic/licensing';
 import {
   recordLicensingBlockMetric,
@@ -103,21 +104,15 @@ async function serveStream(request: Request, env: AppEnv): Promise<Response> {
   if (targetParam) {
     targetUrl = sanitizeTargetUrl(targetParam, allowedDomains);
     if (!targetUrl || !isAllowedDirectTargetHost(targetUrl.hostname, allowedDomains)) {
-      return errorResponse('Invalid target URL', 400);
+      recordStreamMetric('err_400_invalid_target');
+      return errorResponse('Invalid target URL', 400, { code: 'INVALID_STREAM_TARGET' });
     }
     if (targetUrl.hostname.includes('kuwo.cn')) resolvedReferer = 'https://www.kuwo.cn/';
     if (targetUrl.hostname.includes('qq.com')) resolvedReferer = 'https://y.qq.com/';
     if (targetUrl.hostname.endsWith('music.126.net')) resolvedCorsSafe = true;
   } else {
-    const rawId = url.searchParams.get('id') || '';
-    let id = rawId.trim();
-    let source = (url.searchParams.get('source') || 'netease').toLowerCase().trim();
-    if (id.includes(':')) {
-      const parts = id.split(':');
-      source = (parts[0] || source).toLowerCase().trim();
-      id = parts.slice(1).join(':');
-    }
-    const normSource = normalizeSourceId(source);
+    const { source: normSource, id } = resolveSongSourceIdentity(url.searchParams.get('source'), url.searchParams.get('id'));
+    let source = normSource;
     const quality = url.searchParams.get('quality') || url.searchParams.get('br') || '320';
     const title = url.searchParams.get('title') || '';
     const artist = url.searchParams.get('artist') || '';
@@ -127,8 +122,9 @@ async function serveStream(request: Request, env: AppEnv): Promise<Response> {
     // Playback retries opt in explicitly; unrelated query flags never disable caches.
     const nocache = url.searchParams.get('nocache') === '1';
 
-    if (!id && !title) {
-      return errorResponse('缺少歌曲标识 (Parameter id or title is required)', 400);
+    if (!id && !title.trim()) {
+      recordStreamMetric('err_400_missing_track');
+      return errorResponse('缺少歌曲标识 (Parameter id or title is required)', 400, { code: 'MISSING_TRACK' });
     }
 
     // Content licensing & policy gate (SONIC-P0-07)
@@ -167,6 +163,15 @@ async function serveStream(request: Request, env: AppEnv): Promise<Response> {
         },
         env,
       );
+
+      if (resolved && (resolved.transient || resolved.degraded) && !resolved.url) {
+        recordStreamMetric('err_5xx');
+        return jsonResponse({
+          brand: 'Sonic',
+          error: { code: 'STREAM_TEMPORARILY_UNAVAILABLE', message: '音源服务暂时不可用，请稍后重试' },
+          degraded: true,
+        }, { status: 503, headers: corsHeaders({ 'Cache-Control': 'no-store' }) });
+      }
 
       if (!resolved || !resolved.url) {
         recordStreamMetric('err_404');
@@ -288,6 +293,8 @@ async function serveStream(request: Request, env: AppEnv): Promise<Response> {
       requestHeaders.Referer = 'https://www.kuwo.cn/';
     } else if (targetUrl.hostname.includes('qq.com')) {
       requestHeaders.Referer = 'https://y.qq.com/';
+    } else if (targetUrl.hostname.endsWith('kugou.com')) {
+      requestHeaders.Referer = 'https://m.kugou.com/';
     }
 
     const rangeHeader = request.headers.get('Range');

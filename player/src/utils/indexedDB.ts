@@ -129,6 +129,10 @@ export class LocalMusicDB {
     await executeInStore<void>(STORE_LOCAL, 'readwrite', store => store.put(music))
   }
 
+  async get(id: string): Promise<LocalMusic | undefined> {
+    return executeInStore(STORE_LOCAL, 'readonly', store => store.get(id))
+  }
+
   async getAll(): Promise<LocalMusic[]> {
     return executeInStore<LocalMusic[]>(STORE_LOCAL, 'readonly', store => store.getAll())
   }
@@ -148,6 +152,10 @@ export class LocalMusicDB {
 export class DownloadedMusicDB {
   async add(song: DownloadedSong): Promise<void> {
     await executeInStore<void>(STORE_DOWNLOAD, 'readwrite', store => store.put(song))
+  }
+
+  async get(id: string | number): Promise<DownloadedSong | undefined> {
+    return executeInStore(STORE_DOWNLOAD, 'readonly', store => store.get(id))
   }
 
   async getAll(): Promise<DownloadedSong[]> {

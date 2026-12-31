@@ -39,6 +39,7 @@ describe('队列集成:单击行播放 + playAfterCurrent + MobileSongList 队�
     if (store.audio.audio) {
       vi.spyOn(store.audio.audio, 'play').mockResolvedValue(undefined as never)
       vi.spyOn(store.audio.audio, 'pause').mockImplementation(() => {})
+      vi.spyOn(store.audio.audio, 'load').mockImplementation(() => {})
     }
     return store
   }
@@ -53,6 +54,29 @@ describe('队列集成:单击行播放 + playAfterCurrent + MobileSongList 队�
     expect(store.audio.currentSong?.id).toBe(1003)
     expect(store.audio.currentIndex).toBe(2)
     expect(store.audio.originalPlaylist).toHaveLength(5)
+  })
+
+  it('同一展示 ID 的不同来源能分别入队、回放、重排和删除', async () => {
+    const store = readyStore()
+    const first = { ...song(999, 'A'), source: 'netease', platformId: '101' }
+    const second = { ...song(999, 'B'), source: 'qq', platformId: '202' }
+    store.setPlaylist([first, song(3, 'C')])
+    store.addSong(second)
+    store.addSong({ ...second })
+    expect(store.audio.playlist.map(s => s.name)).toEqual(['A', 'C', 'B'])
+    await store.playSong(first, 0)
+    store.queueNext(second)
+    expect(store.audio.playlist.map(s => s.name)).toEqual(['A', 'B', 'C'])
+    await store.playSong(second, 1)
+    expect(store.audio.audio?.src).toContain('id=202')
+    expect(store.audio.playHistory.map(s => s.name)).toEqual(['A', 'B'])
+    store._syncCurrentIndex()
+    expect(store.audio.currentIndex).toBe(1)
+    await store.playSong(first, 0)
+    store.removeSong(second)
+    expect(store.audio.playlist.map(s => s.name)).toEqual(['A', 'C'])
+    expect(store.audio.originalPlaylist.map(s => s.name)).toEqual(['A', 'C'])
+    expect(store.audio.currentSong?.name).toBe('A')
   })
 
   it('playAfterCurrent:新歌插入当前曲目之后', () => {

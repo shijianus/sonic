@@ -6,6 +6,7 @@ import { inspectGatewayHeaders } from '@/utils/gatewayHealth'
 import { formatCoverUrl } from '@/utils/imageUrl'
 import { normalizeDurationMs, type SongData } from '@/utils/transformers'
 import { checkSearchPayload } from '@/utils/searchErrors'
+import { songPlaybackSource } from '@/utils/audioUtils'
 
 export interface RecommendExplanation {
   primaryReason: string
@@ -98,12 +99,19 @@ export interface SonicEventPayload {
 }
 
 export function mapSonicTrackToRecommendSong(t: any): RecommendSongItem {
-  const rawId = t.platformId || t.id
+  // Keep the provider ID for playback, but retain the canonical ID for queue/events.
+  const providerId = t.platformId || t.id
+  const canonicalId = t.id ?? providerId
   const title = t.title || t.name || ''
   const artist = t.artist || ''
   const durMs = normalizeDurationMs(t.duration)
+  const pair = !t.streamUrl && songPlaybackSource({ ...t, id: providerId })
+  const url = t.streamUrl || (pair && `/api/music/stream?${new URLSearchParams({
+    id: pair.platformId, source: pair.platform, title, artist,
+    ...(durMs ? { duration: String(Math.round(durMs / 1000)) } : {}),
+  })}`)
   return {
-    id: rawId,
+    id: providerId,
     name: title,
     artist,
     artistId: t.artistId ?? undefined,
@@ -113,9 +121,7 @@ export function mapSonicTrackToRecommendSong(t: any): RecommendSongItem {
     cover: formatCoverUrl(t.cover || t.coverUrl || t.artistPic || '', { size: 300, artist }),
     duration: durMs,
     dt: durMs,
-    url:
-      t.streamUrl ||
-      `/api/music/stream?id=${encodeURIComponent(String(rawId))}&title=${encodeURIComponent(title)}&artist=${encodeURIComponent(artist)}`,
+    url,
     sha: t.sha || '',
     qualityBadge: t.qualityBadge || undefined,
     qualities: t.qualities || [],
@@ -128,9 +134,10 @@ export function mapSonicTrackToRecommendSong(t: any): RecommendSongItem {
     resolvedPlatformId: t.resolvedPlatformId,
     resolvedTitle: t.resolvedTitle,
     resolvedArtist: t.resolvedArtist,
-    streamType: t.streamType || undefined,
+    streamType: t.streamType || (t.platform === 'netease' && t.isVip ? 'trial' : undefined),
+    trialDuration: t.trialDuration,
     liked: false,
-    canonicalTrackId: t.canonicalTrackId,
+    canonicalTrackId: t.canonicalTrackId || (canonicalId !== providerId ? String(canonicalId) : undefined),
     edition: t.edition,
     language: t.language,
     genres: Array.isArray(t.genres) ? t.genres : [],

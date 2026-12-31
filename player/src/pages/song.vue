@@ -7,9 +7,9 @@ import { useAudio } from '@/composables/useAudio'
 import { formatDuration } from '@/utils/time'
 import LazyImage from '@/components/Ui/LazyImage.vue'
 import {
+  transformSong,
   transformSearchSongs,
   transformSearchPlaylists,
-  normalizeDurationMs,
   type PlaylistData,
 } from '@/utils/transformers'
 import { formatCoverUrl } from '@/utils/imageUrl'
@@ -46,18 +46,16 @@ const artistName = computed(() => {
 
 const albumName = computed(() => state.info?.al?.name || state.info?.album?.name || '')
 const albumCover = computed(() => state.info?.al?.picUrl || state.info?.album?.picUrl || '')
-const duration = computed(() => normalizeDurationMs(state.info?.dt ?? state.info?.duration ?? 0))
+const duration = computed(() => transformSong({ ...state.info, artists: state.info?.artists || state.info?.ar, al: state.info?.al || state.info?.album }).duration)
 
 const playCurrent = () => {
   if (!state.info) return
-  const song = {
-    id: state.info.id,
-    name: state.info.name,
-    artist: artistName.value,
-    album: albumName.value,
-    duration: duration.value,
-    cover: albumCover.value,
-  }
+  const song = transformSong({
+    ...state.info,
+    artists: state.info.artists || state.info.ar,
+    al: state.info.al || state.info.album,
+    durationMs: state.info.durationMs,
+  })
   const isSameSong = String(currentSong.value?.id ?? '') === String(state.info.id)
   if (isSameSong) {
     if (isPlaying.value) {

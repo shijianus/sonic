@@ -37,7 +37,7 @@ export function publicCover(value: unknown): string {
     return /\.(?:jpg|jpeg|png|webp)$/i.test(u.pathname) ? u.href : '';
   } catch { return ''; }
 }
-function item(raw: unknown, key: string, playlist = false): AccountItem {
+function item(raw: unknown, key: string, collection: AccountCollection): AccountItem {
   const value = object(raw);
   if (value.id !== undefined && id(value.id) !== key) invalid();
   if (typeof value.name !== 'string' || !value.name.trim() || value.name.length > 200) invalid();
@@ -54,7 +54,24 @@ function item(raw: unknown, key: string, playlist = false): AccountItem {
     if (!Number.isSafeInteger(value[field]) || value[field] < 0) invalid();
     result[field] = value[field];
   }
-  if (playlist) {
+  if (collection === 'likedSongs') {
+    if (value.isLocal === true) {
+      result.isLocal = true;
+    } else {
+      if (value.fullOnly === true) result.fullOnly = true;
+      if (Array.isArray(value.sources)) {
+        // Keep only bounded provider/ID pairs, including an explicit empty list for unmapped IDs.
+        result.sources = value.sources.slice(0, 16).flatMap((pair: unknown) => {
+          if (!pair || typeof pair !== 'object') return [];
+          const { platform, platformId } = pair as Record<string, unknown>;
+          if (typeof platform !== 'string' || !/^[a-z][a-z0-9_-]{0,31}$/.test(platform) ||
+              typeof platformId !== 'string' || !/^[A-Za-z0-9._~-]{1,256}$/.test(platformId)) return [];
+          return [{ platform, platformId }];
+        });
+      }
+    }
+  }
+  if (collection === 'userPlaylists') {
     if (!Array.isArray(value.songs) || value.songs.length > ACCOUNT_LIMITS.songs) invalid();
     const seen = new Set<string>();
     result.songs = value.songs.map((song: unknown) => {
@@ -62,7 +79,7 @@ function item(raw: unknown, key: string, playlist = false): AccountItem {
       const songId = id(songObject.id);
       if (seen.has(songId)) invalid();
       seen.add(songId);
-      return item(song, songId);
+      return item(song, songId, 'likedSongs');
     });
   }
   // No playback URL, blob, arbitrary provider payload or client subject is persisted.
@@ -80,7 +97,7 @@ export function normalizeAccountMutation(raw: unknown): AccountMutation {
     const key = id(op.id);
     if (seen.has(`${op.collection}:${key}`)) invalid();
     seen.add(`${op.collection}:${key}`);
-    return { type: op.type, collection: op.collection, id: key, ...(op.type === 'upsert' ? { value: item(op.value, key, op.collection === 'userPlaylists') } : {}) };
+    return { type: op.type, collection: op.collection, id: key, ...(op.type === 'upsert' ? { value: item(op.value, key, op.collection) } : {}) };
   });
   const result = { operationId: value.operationId, baseVersion: value.baseVersion, operations };
   if (new TextEncoder().encode(JSON.stringify(result)).byteLength > ACCOUNT_LIMITS.bodyBytes) throw new AccountError('PAYLOAD_TOO_LARGE', 'Account payload exceeds limit', 413);

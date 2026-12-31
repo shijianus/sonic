@@ -53,10 +53,6 @@ export const useLocalMusicStore = defineStore('localMusic', {
         if (metadata.common.picture && metadata.common.picture.length > 0) {
           const picture = metadata.common.picture[0]
           const blob = new Blob([new Uint8Array(picture.data)], { type: picture.format })
-          cover = URL.createObjectURL(blob)
-          // 注意：Blob URL 生命周期问题。
-          // 更好的方式是将图片 Blob 也存入 IndexedDB，或者转换为 Base64
-          // 这里为了持久化，我们将 Blob 转为 Base64 存储
           cover = await this.blobToBase64(blob)
         }
       } catch (e) {
@@ -134,7 +130,7 @@ export const useLocalMusicStore = defineStore('localMusic', {
         artist: music.artist,
         album: music.album,
         cover: music.cover,
-        url: URL.createObjectURL(music.file), // 创建 Blob URL
+        // 入队只保留元数据，播放时按 ID 读取当前曲目的 Blob。
         // 元数据解析出的时长单位为秒，Store 层 Song.duration 统一为毫秒
         duration: Math.round((music.duration || 0) * 1000),
         // 其他字段

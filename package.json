@@ -6,9 +6,11 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=22.13.0"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "scripts": {
+    "dev": "pnpm --dir player exec vite build --mode local-pages --outDir ../.wrangler/sonic-player --emptyOutDir && wrangler pages dev .wrangler/sonic-player --ip 127.0.0.1 --port 8788 --compatibility-date 2026-11-10 --compatibility-flags=nodejs_compat --binding SONIC_ENV=local",
+    "dev:gateway": "wrangler pages dev player/public --ip 127.0.0.1 --port 8788 --compatibility-date 2026-11-10 --compatibility-flags=nodejs_compat --binding SONIC_ENV=local",
     "build": "pnpm --dir player build && node scripts/write-release-manifest.mjs && node scripts/copy-dist.mjs",
     "build:engine": "node scripts/build-engine.mjs",
     "build:server": "npm run build:engine",
@@ -20,19 +22,22 @@
     "restore:db": "node --experimental-sqlite scripts/restore-recommend-db.mjs",
     "revoke:invite": "node --experimental-sqlite scripts/revoke-invite.mjs",
     "sbom": "node scripts/generate-sbom.mjs",
-    "test": "npm run typecheck && jiti scripts/test-sonic-gateway.mjs && jiti scripts/test-auth-compatibility.mjs && jiti scripts/test-cover-gateway.mjs && jiti scripts/test-local-engine-and-degradation.mjs && pnpm --dir player exec vitest run --root .. tests/security-route-hardening.test.ts tests/security.test.ts tests/security-hardening.test.ts tests/security-p0-regression.test.ts tests/oauth-security.test.ts tests/ssrf-security.test.ts tests/cache-keys.test.ts tests/engine-static.test.ts tests/frontend-xss.test.ts tests/config-parity.test.ts tests/recommendation-and-search.test.ts tests/multi-entity-recommendation.test.ts tests/release-p0-p1-gate.test.ts tests/beta-freeze-hardening.test.ts --maxWorkers=1 && npm run test:beta",
-    "test:beta": "pnpm --dir player exec vitest run --root .. tests/access-store.test.ts tests/access-mode.test.ts tests/access-invite.test.ts tests/radar-persistence.test.ts tests/content-policy-production.test.ts tests/release-deployed-verification.test.ts tests/backend-beta-security.test.ts tests/backend-beta-runtime.test.ts tests/backend-beta-recommend.test.ts tests/backend-beta-release.test.ts tests/backend-beta-artifact.test.ts tests/backend-beta-mv-catalog.test.ts tests/backend-beta-identity.test.ts tests/release-followup-identity.test.ts tests/release-followup-data.test.ts tests/release-followup-package.test.ts tests/release-followup-observability.test.ts tests/release-followup-stream.test.ts --maxWorkers=1",
+    "test": "npm run typecheck && npm run test:gateway && npm run test:auth && npm run test:cover && npm run test:engine && npm run test:security -- --maxWorkers=1 && npm run test:recommend -- --maxWorkers=1 && npm run test:playback:root && npm run test:beta",
+    "test:beta": "vitest run tests/access-store.test.ts tests/access-mode.test.ts tests/access-invite.test.ts tests/radar-persistence.test.ts tests/content-policy-production.test.ts tests/release-deployed-verification.test.ts tests/backend-beta-security.test.ts tests/backend-beta-runtime.test.ts tests/backend-beta-recommend.test.ts tests/backend-beta-release.test.ts tests/backend-beta-artifact.test.ts tests/backend-beta-mv-catalog.test.ts tests/backend-beta-identity.test.ts tests/release-followup-identity.test.ts tests/release-followup-data.test.ts tests/release-followup-package.test.ts tests/release-followup-observability.test.ts --maxWorkers=1",
     "release:manifest": "node scripts/write-release-manifest.mjs",
     "verify:pages-deploy": "node scripts/verify-pages-deploy-tree.mjs",
     "verify:deployed": "node scripts/verify-deployed-release.mjs",
+    "test:playback:root": "vitest run tests/playable-stream-recovery.test.ts tests/release-followup-stream.test.ts tests/config-parity.test.ts --maxWorkers=1 --pool=threads",
+    "test:playback": "npm run test:playback:root && pnpm --dir player exec vitest run tests/playbackErrors.test.ts tests/playbackRace.test.ts tests/playbackListening.test.ts tests/playbackRecovery.test.ts tests/homeLibraryPlayback.test.ts tests/releaseFollowupPlayback.test.ts tests/audioQuality.test.ts tests/qualityProbe.test.ts tests/queueIntegration.test.ts tests/sourceBinding.test.ts --maxWorkers=1 --pool=threads",
+    "test:playback:gateway": "pnpm --dir player exec playwright test --config=playwright.gateway.config.ts",
     "test:gateway": "jiti scripts/test-sonic-gateway.mjs",
     "test:auth": "jiti scripts/test-auth-compatibility.mjs",
     "test:cover": "jiti scripts/test-cover-gateway.mjs",
     "test:engine": "jiti scripts/test-local-engine-and-degradation.mjs",
-    "test:security": "pnpm --dir player exec vitest run --root .. tests/security-route-hardening.test.ts tests/security.test.ts tests/security-hardening.test.ts tests/security-p0-regression.test.ts tests/oauth-security.test.ts tests/ssrf-security.test.ts tests/engine-static.test.ts tests/frontend-xss.test.ts tests/config-parity.test.ts tests/release-p0-p1-gate.test.ts tests/beta-freeze-hardening.test.ts",
+    "test:security": "vitest run tests/security-route-hardening.test.ts tests/security.test.ts tests/security-hardening.test.ts tests/security-p0-regression.test.ts tests/oauth-security.test.ts tests/ssrf-security.test.ts tests/cache-keys.test.ts tests/engine-static.test.ts tests/frontend-xss.test.ts tests/release-p0-p1-gate.test.ts tests/beta-freeze-hardening.test.ts",
     "test:observability": "jiti scripts/verify-observability-and-alerts.mjs --self-test",
     "test:load": "node --experimental-sqlite scripts/verify-mixed-load.mjs",
-    "test:recommend": "pnpm --dir player exec vitest run --root .. tests/recommendation-and-search.test.ts tests/multi-entity-recommendation.test.ts",
+    "test:recommend": "vitest run tests/recommendation-and-search.test.ts tests/multi-entity-recommendation.test.ts",
     "eval:recommend": "jiti scripts/evaluate-recommendation.mjs",
     "eval:multi-entity": "jiti scripts/evaluate-multi-entity.mjs",
     "typecheck": "tsc --noEmit && pnpm --dir player run typecheck",
@@ -43,9 +48,13 @@
     "@types/node": "^22.20.4",
     "esbuild": "^0.25.4",
     "jiti": "^2.7.0",
+    "jsdom": "^30.1.3",
     "typescript": "^5.9.3",
-    "vite": "^7.1.11",
+    "vite": "^7.3.8",
     "vitest": "^5.0.5",
-    "wrangler": "4.157.0"
+    "wrangler": "4.177.0"
+  },
+  "overrides": {
+    "ws": "^8.23.4"
   }
 }

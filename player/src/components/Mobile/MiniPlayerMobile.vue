@@ -5,7 +5,7 @@ import { useSettingsStore } from '@/stores/modules/settings'
 import { storeToRefs } from 'pinia'
 import MusicProgress from '@/components/Ui/MusicProgress.vue'
 import Button from '@/components/Ui/Button.vue'
-import { formatCoverUrl } from '@/utils/imageUrl'
+import { DEFAULT_COVER_DATA_URI, formatCoverUrl } from '@/utils/imageUrl'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -57,13 +57,14 @@ const updateMiniplayerHeight = () => {
   const h = rootRef.value?.offsetHeight ?? 0
   document.documentElement.style.setProperty('--mobile-miniplayer-h', `${h}px`)
 }
-onMounted(() => {
+watch(rootRef, element => {
+  ro?.disconnect()
   updateMiniplayerHeight()
-  if (rootRef.value) {
+  if (element) {
     ro = new ResizeObserver(updateMiniplayerHeight)
-    ro.observe(rootRef.value)
+    ro.observe(element)
   }
-})
+}, { flush: 'post' })
 onUnmounted(() => {
   ro?.disconnect()
   ro = null
@@ -98,7 +99,7 @@ onUnmounted(() => {
           @error="(e: Event) => {
             const el = e.target as HTMLImageElement;
             if (el && !el.src.includes('data:image')) {
-              el.src = formatCoverUrl('', { artist: currentSong?.artist });
+              el.src = DEFAULT_COVER_DATA_URI
             }
           }"
         />
@@ -121,7 +122,7 @@ onUnmounted(() => {
             </div>
             <p class="text-primary/70 break-words whitespace-normal text-xs">{{ currentSong.artist || '' }}</p>
           </div>
-          <div v-if="footerLyrics.enabled" class="min-w-0 flex-1 text-right">
+          <div v-if="footerLyrics.enabled && mergedLines.length" class="hidden min-w-0 flex-1 text-right sm:block">
             <p
               v-if="footerLyrics.modes.includes('original')"
               class="text-primary truncate text-sm font-medium"

@@ -91,5 +91,7 @@ test('mobile artist filters keep stable touch targets and let users reach and re
   await page.getByRole('button', { name: 'Reset Filters' }).click()
   await expect(region.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(initials.getByRole('button', { name: 'Hot', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => initials.evaluate(element => element.scrollLeft)).toBe(0)
+  expect(await initials.evaluate(element => getComputedStyle(element).scrollbarWidth)).not.toBe('none')
   await expect(page.getByRole('link', { name: /Laufey/ })).toBeVisible()
 })

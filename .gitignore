@@ -43,4 +43,5 @@ data/
 reports/release-readiness/artifacts/
 reports/release-readiness/evidence/
 reports/release-readiness/latest-*.json
+reports/audit-current/
 graytest/

@@ -6,9 +6,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const BASE = process.argv[2] || 'http://127.0.0.1:3210';
-const KEY = process.argv[3] || 'test_super_secret_engine_key_999_32chars!';
-const ANON = 'anon_selftest_me_002';
-const HEADERS = { 'X-Sonic-Engine-Key': KEY, 'X-Sonic-Anon-Id': ANON, 'Content-Type': 'application/json' };
+const target = new URL(BASE);
+if (target.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(target.hostname)) {
+  throw new Error('This data-writing self-test requires an isolated loopback Engine');
+}
+const KEY = process.env.SONIC_ENGINE_SECRET || process.argv[3];
+if (!KEY) throw new Error('SONIC_ENGINE_SECRET is required');
+const ANON = `anon_selftest_${crypto.randomUUID().replaceAll('-', '')}`;
+const HEADERS = { 'X-Sonic-Engine-Key': KEY, 'X-Sonic-Anon-Id': ANON, 'X-Sonic-Personalization': 'on', 'Content-Type': 'application/json' };
 const OUT_DIR = path.resolve('graytest/multi-entity-impl');
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
@@ -17,7 +22,8 @@ async function call(method, urlPath, body) {
   const res = await fetch(`${BASE}${urlPath}`, {
     method,
     headers: HEADERS,
-    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(15000),
+    ...(body ? { body: JSON.stringify({ ...body, eventEpoch }) } : {}),
   });
   const json = await res.json().catch(() => null);
   return { status: res.status, latencyMs: Date.now() - t0, json };
@@ -30,7 +36,10 @@ function check(name, ok, detail) {
 }
 
 // Fresh identity: clear any prior state
-await call('DELETE', '/api/sonic/events');
+let eventEpoch;
+const initial = await call('DELETE', '/api/sonic/events');
+eventEpoch = initial.json?.data?.eventEpoch;
+if (initial.status !== 200 || typeof eventEpoch !== 'string') throw new Error('Cannot initialize isolated test event epoch');
 
 // 1a. Album favorite (embedded real catalog track 晴天@叶惠美)
 const fav = await call('POST', '/api/sonic/events', {
@@ -75,11 +84,11 @@ check('1c invalid entityType -> 4xx', badEntity.status === 400 && badEntity.json
 // 2. Mixed feed contains non-track types
 const mixed = await call('GET', '/api/sonic/recommend/for-you?feed=mixed&count=12');
 fs.writeFileSync(path.join(OUT_DIR, 'h2_mixed.json'), JSON.stringify(mixed, null, 2));
-const items = mixed.json?.data?.items || [];
+const items = Array.isArray(mixed.json?.data) ? mixed.json.data : [];
 const nonTrack = items.filter((i) => i.type !== 'track');
 check('2 mixed non-track present', mixed.status === 200 && items.length === 12 && nonTrack.length > 0,
-  `status=${mixed.status} items=${items.length} distribution=${JSON.stringify(mixed.json?.data?.distribution)} nonTrackTypes=${[...new Set(nonTrack.map((i) => i.type))].join(',')}`);
-check('2b item contract', items.every((i) => i.type && i.id && i.title && Number.isFinite(i.score) && i.reason && i.reasonCode),
+  `status=${mixed.status} items=${items.length} distribution=${JSON.stringify(mixed.json?.meta?.distribution)} nonTrackTypes=${[...new Set(nonTrack.map((i) => i.type))].join(',')}`);
+check('2b item contract', items.length > 0 && items.every((i) => i.type && i.id && i.title && Number.isFinite(i.score) && i.reason && i.reasonCode),
   `all items carry type/id/title/score/reason/reasonCode`);
 const favoredAlbum = items.find((i) => i.type === 'album' && (i.reason || '').includes('收藏'));
 check('2c favored album ranked with affinity reason', Boolean(favoredAlbum),
@@ -108,11 +117,11 @@ check('4b profile zeroed', profile.json?.data?.totalEvents === 0 && profile.json
   `totalEvents=${profile.json?.data?.totalEvents} entityFeedbackCount=${profile.json?.data?.entityFeedbackCount}`);
 const mixedAfter = await call('GET', '/api/sonic/recommend/for-you?feed=mixed&count=12');
 fs.writeFileSync(path.join(OUT_DIR, 'h4c_mixed_after_delete.json'), JSON.stringify(mixedAfter, null, 2));
-check('4c personalized falls back after delete', mixedAfter.json?.data?.personalized === false,
-  `personalized=${mixedAfter.json?.data?.personalized} distribution=${JSON.stringify(mixedAfterAfterJson(mixedAfter))}`);
+check('4c personalized falls back after delete', mixedAfter.status === 200 && mixedAfter.json?.meta?.personalized === false,
+  `personalized=${mixedAfter.json?.meta?.personalized} distribution=${JSON.stringify(mixedAfterAfterJson(mixedAfter))}`);
 
 function mixedAfterAfterJson(m) {
-  return m.json?.data?.distribution;
+  return m.json?.meta?.distribution;
 }
 
 // 5. Latency sample (engine-internal latencyMs from meta)

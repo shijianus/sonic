@@ -45,6 +45,8 @@ export interface SongData {
   qualities?: Array<{ level: string; label: string; bitrate: string; streamUrl?: string }>
   url?: string
   streamUrl?: string
+  isLocal?: boolean
+  fullOnly?: boolean
   streamType?: 'full' | 'trial' | 'unavailable'
   trialDuration?: number
   sources?: Array<{ platform: string; platformId: string | number; duration?: number }>
@@ -631,6 +633,27 @@ export function transformSearchMVs(
 }
 
 // ============ 新歌/榜单转换器 ============
+
+// 首页先选有播放档位的歌曲，再补未知或试听项；完整榜单保留原始顺序。
+export function transformHomeSongs(response: ApiResponse, limit: number): SongData[] {
+  const list = extractArray(response, 'data.data', 'data.songs', 'songs', 'result.songs', 'data.result', 'result', 'data')
+  const playable: SongData[] = []
+  const other: SongData[] = []
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue
+    const raw = item as Record<string, any>
+    const privilege = raw.privilege ?? raw.song?.privilege
+    const type = raw.streamType ?? raw.song?.streamType
+    if (type === 'unavailable') continue
+    const restricted = privilege?.st < 0 || privilege?.pl === 0
+    if (restricted && type !== 'trial' && type !== 'full' && !raw.sources?.length && !raw.streamUrl) continue
+    const song = transformSong(raw)
+    if (type === 'full' || (!restricted && privilege?.pl > 0 && type !== 'trial')) playable.push(song)
+    else other.push(song)
+    if (playable.length >= limit) break
+  }
+  return [...playable, ...other].slice(0, limit)
+}
 
 /**
  * 转换新歌榜数据 (topSong API)

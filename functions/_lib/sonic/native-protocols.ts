@@ -3,13 +3,14 @@
 // Zero third-party aggregation API reliance by default; VIP paywall circumvention disabled by default.
 
 import type { AppEnv, SongItem } from '../types';
-import type { SonicAttempt, SonicSearchTrack } from './types';
-import { getSonicConfig } from './config';
+import type { SonicAttempt, SonicCacheLevel, SonicSearchTrack } from './types';
+import { getSonicConfig, ncmRealIpParam } from './config';
 import { getAllowedMediaDomains, computeContentPolicyEpoch, isSourceEnabledByPolicy } from './licensing';
 import { buildNeteaseEapiParams, buildNeteaseLinuxApiParams, buildNeteaseWeapiParams } from './crypto';
 import { normalizeArtistString, normalizeText, normalizeCjkText, calcLevenshteinSimilarity } from './utils';
-import { getSonicCachedJson, putSonicCachedJson } from './cache';
+import { getSonicCachedJson, putSonicCachedJson, withSonicJsonSingleFlight } from './cache';
 import { safeFetch } from './security';
+import { isMediaContentType } from './media-concurrency';
 import { callLocalEngineJson, getLocalEngineCircuitSnapshot, createRuntimeAbortBudget, fetchWithRuntimeBudget, type CircuitState } from './local-engine';
 import { redactSensitiveString } from './observability';
 import { getSyntheticTrackSpec, getSyntheticWavTotalBytes } from './synthetic-media';
@@ -56,13 +57,13 @@ function viaLabel(env?: AppEnv, sub?: string): string {
 }
 
 function toHttpsIfSafe(rawUrl: string): string {
-  if (!rawUrl) return '';
-  if (
-    rawUrl.startsWith('http://') &&
-    /(music\.126\.net|gtimg\.cn|kugou\.com|qqmusic\.qq\.com|kuwo\.cn)/i.test(rawUrl)
-  ) {
-    return rawUrl.replace(/^http:\/\//i, 'https://');
-  }
+  if (!/^http:\/\//i.test(rawUrl)) return rawUrl;
+  try {
+    const { hostname } = new URL(rawUrl);
+    if (/(^|\.)(?:music\.126\.net|vod\.126\.net|gtimg\.cn|kugou\.com|qqmusic\.qq\.com|kuwo\.cn)$/i.test(hostname)) {
+      return rawUrl.replace(/^http:\/\//i, 'https://');
+    }
+  } catch { /* Leave invalid addresses for the media URL validator to reject. */ }
   return rawUrl;
 }
 
@@ -88,8 +89,7 @@ export async function callNeteaseLinuxApi(
       'Content-Type': 'application/x-www-form-urlencoded',
       'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36',
       Referer: 'https://music.163.com/',
-      'X-Real-IP': cfg.realIp,
-      'X-Forwarded-For': cfg.realIp,
+      ...(cfg.realIp ? { 'X-Real-IP': cfg.realIp, 'X-Forwarded-For': cfg.realIp } : {}),
       Cookie: cookieParts.join('; '),
     },
     body: `eparams=${eparams}`,
@@ -129,8 +129,7 @@ export async function callNeteaseEapi(
       'Content-Type': 'application/x-www-form-urlencoded',
       'User-Agent': `${DESKTOP_UA} NeteaseMusicDesktop/2.9.7.199711`,
       Referer: 'https://music.163.com/',
-      'X-Real-IP': cfg.realIp,
-      'X-Forwarded-For': cfg.realIp,
+      ...(cfg.realIp ? { 'X-Real-IP': cfg.realIp, 'X-Forwarded-For': cfg.realIp } : {}),
       Cookie: cookieParts.join('; '),
     },
     body: `params=${params}`,
@@ -154,7 +153,7 @@ export async function fetchNeteaseRegionalTopSongs(areaId: number, env?: AppEnv,
       'Content-Type': 'application/x-www-form-urlencoded',
       'User-Agent': DESKTOP_UA,
       Referer: 'https://music.163.com/',
-      'X-Real-IP': cfg.realIp,
+      ...(cfg.realIp ? { 'X-Real-IP': cfg.realIp } : {}),
       Cookie: 'os=pc; appver=2.9.7;',
     },
     body: new URLSearchParams(envelope).toString(),
@@ -226,7 +225,7 @@ export async function searchNeteaseNative(
     try {
       const headers: Record<string, string> = { Accept: 'application/json' };
       if (env?.NETEASE_COOKIE) headers.Cookie = String(env.NETEASE_COOKIE).trim();
-      const u = `${cfg.ncmApiUrl}/cloudsearch?keywords=${encodeURIComponent(query)}&type=1&limit=${count}&offset=${offset}&realIP=${encodeURIComponent(cfg.realIp)}`;
+      const u = `${cfg.ncmApiUrl}/cloudsearch?keywords=${encodeURIComponent(query)}&type=1&limit=${count}&offset=${offset}${ncmRealIpParam(cfg.realIp)}`;
       const res = await nativeFetch(u, {
         headers,
         signal,
@@ -272,7 +271,7 @@ export async function resolveNeteaseCoverUrl(id: string, env?: AppEnv, signal?: 
 
   if (cfg.ncmApiUrl) {
     try {
-      const res = await nativeFetch(`${cfg.ncmApiUrl}/song/detail?ids=${encodeURIComponent(cleanId)}&realIP=${encodeURIComponent(cfg.realIp)}`, {
+      const res = await nativeFetch(`${cfg.ncmApiUrl}/song/detail?ids=${encodeURIComponent(cleanId)}${ncmRealIpParam(cfg.realIp)}`, {
         signal,
       }, 4500);
       if (res.ok) {
@@ -419,6 +418,7 @@ export async function searchKuwoNative(
   count = 20,
   page = 1,
   signal?: AbortSignal,
+  reportFailure = false,
 ): Promise<SonicSearchTrack[]> {
   try {
     const pn = Math.max(0, page - 1);
@@ -427,7 +427,7 @@ export async function searchKuwoNative(
       headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Sonic/2.2.0' },
       signal,
     }, 6000);
-    if (!res.ok) return [];
+    if (!res.ok) throw new Error(`Kuwo search HTTP ${res.status}`);
     const rawText = await res.text();
     let json: any = null;
     try {
@@ -466,8 +466,9 @@ export async function searchKuwoNative(
         };
       })
       .filter((x: SonicSearchTrack | null): x is SonicSearchTrack => Boolean(x));
-  } catch {
+  } catch (error) {
     signal?.throwIfAborted();
+    if (reportFailure) throw error;
     return [];
   }
 }
@@ -518,6 +519,11 @@ export interface ResolvedStreamInfo {
   degradedReason?: string;
   circuitState?: CircuitState;
   attempts: SonicAttempt[];
+  /** Transport-level failure (timeout, reset, provider 5xx): not a licensing answer, stays retryable. */
+  transient?: boolean;
+  /** Set when this answer came from the negative cache instead of a live cascade. */
+  cached?: boolean;
+  cacheLevel?: SonicCacheLevel;
   resolvedSource?: string;
   resolvedId?: string;
   resolvedTitle?: string;
@@ -562,7 +568,7 @@ async function resolveNeteaseSingleStream(
     try {
       const headers: Record<string, string> = { Accept: 'application/json' };
       if (env?.NETEASE_COOKIE) headers.Cookie = String(env.NETEASE_COOKIE).trim();
-      const u = `${cfg.ncmApiUrl}/song/url/v1?id=${encodeURIComponent(cleanId)}&level=${encodeURIComponent(level)}&realIP=${encodeURIComponent(cfg.realIp)}`;
+      const u = `${cfg.ncmApiUrl}/song/url/v1?id=${encodeURIComponent(cleanId)}&level=${encodeURIComponent(level)}${ncmRealIpParam(cfg.realIp)}`;
       const res = await nativeFetch(u, { headers, signal }, cfg.timeoutMs);
       if (res.ok) {
         const json = (await res.json()) as any;
@@ -596,6 +602,10 @@ async function resolveNeteaseSingleStream(
     env,
     signal,
   );
+  // A provider status other than 200 (risk control, throttling) is not a licensing decision.
+  if (typeof eJson?.code === 'number' && eJson.code !== 200) {
+    throw new Error(`NetEase eapi code ${eJson.code}`);
+  }
   const item = eJson?.data?.[0];
   if (item?.url && typeof item.url === 'string') {
     const type = String(item.type || '').toLowerCase();
@@ -614,11 +624,29 @@ async function resolveNeteaseSingleStream(
   return null;
 }
 
+// Provider metadata may express a bitrate in bps (128000) or kbps (128).
+function providerBitrateKbps(raw: unknown): number | undefined {
+  if (typeof raw !== 'number' && typeof raw !== 'string') return undefined;
+  const value = Number(raw);
+  const kbps = value >= 10_000 ? value / 1000 : value;
+  return Number.isFinite(kbps) && kbps >= 8 && kbps < 10_000 ? kbps : undefined;
+}
+
+function providerMediaInfo(item: Record<string, unknown>) {
+  return {
+    bitrateKbps: providerBitrateKbps(item.bitRate ?? item.bitrate ?? item.br ?? item.bit_rate),
+    isTrial: Boolean(item.freeTrialInfo) || [item.isTrial, item.isPreview, item.isFreePart, item.is_free_part]
+      .some(flag => flag === true || flag === 1 || flag === '1' || flag === 'true'),
+  };
+}
+
+type ProbedMedia = { url: string; via: string } & ReturnType<typeof providerMediaInfo>;
+
 async function resolveQQSingleStream(
   mid: string,
   env?: AppEnv,
   signal?: AbortSignal,
-): Promise<{ url: string; via: string } | null> {
+): Promise<ProbedMedia | null> {
   const cleanMid = mid.replace(/^(qq|tencent):/i, '').trim();
   if (!cleanMid) return null;
   const headers: Record<string, string> = {
@@ -649,7 +677,11 @@ async function resolveQQSingleStream(
     }),
     signal,
   }, 5000);
-  if (!res.ok) return null;
+  // Upstream errors must stay distinguishable from a definitive "no vkey for this account".
+  if (!res.ok) {
+    void res.body?.cancel().catch(() => {});
+    throw new Error(`QQ vkey HTTP ${res.status}`);
+  }
   const json = (await res.json()) as any;
   const info = json?.req_0?.data?.midurlinfo?.[0];
   if (!info?.purl) return null;
@@ -659,6 +691,7 @@ async function resolveQQSingleStream(
   return {
     url: `${httpsSip}${info.purl}`,
     via: viaLabel(env, 'qq-vkey'),
+    ...providerMediaInfo(info),
   };
 }
 
@@ -666,7 +699,7 @@ async function resolveKugouSingleStream(
   hash: string,
   env?: AppEnv,
   signal?: AbortSignal,
-): Promise<{ url: string; size?: number; via: string } | null> {
+): Promise<ProbedMedia | null> {
   const cleanHash = hash.replace(/^kugou:/i, '').trim().toLowerCase();
   if (!cleanHash) return null;
   const headers: Record<string, string> = {
@@ -679,21 +712,47 @@ async function resolveKugouSingleStream(
     headers,
     signal,
   }, 5000);
-  if (!res.ok) return null;
+  if (!res.ok) {
+    void res.body?.cancel().catch(() => {});
+    throw new Error(`Kugou playInfo HTTP ${res.status}`);
+  }
   const json = (await res.json()) as any;
   if (!json?.url || typeof json.url !== 'string') return null;
   return {
     url: toHttpsIfSafe(json.url),
-    size: typeof json.fileSize === 'number' ? json.fileSize : undefined,
     via: viaLabel(env, 'kugou-playinfo'),
+    ...providerMediaInfo(json),
   };
+}
+
+// A 206 Content-Length describes only the returned slice. An unknown total
+// is inconclusive, not a one-byte song or proof of a full-length stream.
+function mediaProbeSize(response: Response): number {
+  const length = response.headers.get('content-length');
+  const range = response.headers.get('content-range');
+  if (response.status === 206) {
+    const match = range?.match(/^bytes 0-(\d+)\/(\d+)$/i);
+    if (!match) throw new Error('Missing or unknown media range total');
+    const end = Number(match[1]);
+    const total = Number(match[2]);
+    if (!Number.isSafeInteger(total) || end >= total ||
+        (length !== null && (!/^\d+$/.test(length) || Number(length) !== end + 1))) {
+      throw new Error('Inconsistent media range');
+    }
+    return total;
+  }
+  const total = Number(length);
+  if (response.status !== 200 || range || !length || !/^\d+$/.test(length) || !Number.isSafeInteger(total) || total <= 0) {
+    throw new Error('Missing or invalid media length');
+  }
+  return total;
 }
 
 async function resolveKuwoSingleStream(
   rid: string,
   env?: AppEnv,
   signal?: AbortSignal,
-): Promise<{ url: string; size?: number; via: string } | null> {
+): Promise<{ url: string; size: number; via: string } | null> {
   const cleanRid = rid.replace(/^kuwo:/i, '').replace(/^MUSIC_/i, '').trim();
   if (!/^\d+$/.test(cleanRid)) return null;
 
@@ -706,7 +765,10 @@ async function resolveKuwoSingleStream(
       },
       signal,
     }, 5000);
-  if (!antiRes.ok) return null;
+  if (!antiRes.ok) {
+    void antiRes.body?.cancel().catch(() => {});
+    throw new Error(`Kuwo antiserver HTTP ${antiRes.status}`);
+  }
   const rawUrl = (await antiRes.text()).trim();
   if (!rawUrl.startsWith('http')) return null;
 
@@ -716,9 +778,9 @@ async function resolveKuwoSingleStream(
   }
 
   const finalUrl = toHttpsIfSafe(rawUrl);
-  // Verify byte length via 1-byte Range probe to guarantee full-length real audio (>= 350 KB)
-  try {
-    const probe = await safeFetch(
+  // Some CDNs ignore Range and declare the entire file. Only inspect headers;
+  // cancel immediately and keep the size and prompt checks on the actual track.
+  const probe = await safeFetch(
     finalUrl,
     {
       headers: { Range: 'bytes=0-0', Referer: 'https://www.kuwo.cn/', 'User-Agent': DESKTOP_UA },
@@ -729,26 +791,16 @@ async function resolveKuwoSingleStream(
       allowedDomains: ['kuwo.cn'],
       maxRedirects: 1,
       timeoutMs: 4000,
-      maxBytes: 64 * 1024,
+      maxBytes: 0,
     },
   );
-    const cr = probe.headers.get('content-range') || '';
-    const cl = probe.headers.get('content-length') || '';
-    probe.body?.cancel?.().catch(() => {});
-    const m = cr.match(/\/(\d+)$/);
-    const totalBytes = m ? parseInt(m[1], 10) : parseInt(cl, 10) || 0;
-    if ((probe.status !== 200 && probe.status !== 206) || totalBytes < 350_000) {
-      return null;
-    }
-    return {
-      url: finalUrl,
-      size: totalBytes,
-      via: viaLabel(env, 'kuwo-antiserver'),
-    };
-  } catch {
-    signal?.throwIfAborted();
-    return null;
-  }
+  void probe.body?.cancel().catch(() => {});
+  if (probe.status === 408 || probe.status === 429 || probe.status >= 500) throw new Error(`Kuwo audio HTTP ${probe.status}`);
+  if (probe.status !== 200 && probe.status !== 206) return null;
+  if (!isMediaContentType(probe.headers.get('content-type'), false)) throw new Error('Invalid Kuwo audio response');
+  const size = mediaProbeSize(probe);
+  if (size < 350_000) return null;
+  return { url: finalUrl, size, via: viaLabel(env, 'kuwo-antiserver') };
 }
 
 export function evaluateStreamTypeByRelativeBytes(
@@ -795,6 +847,7 @@ export async function probeStreamPhysicalQuality(
   nominalBitrateKbps = 320,
   signal?: AbortSignal,
   env?: AppEnv,
+  reportFailure = false,
 ): Promise<{ streamType: 'full' | 'trial' | 'unavailable'; totalBytes: number; ratio: number }> {
   try {
     const headers: Record<string, string> = {
@@ -816,25 +869,22 @@ export async function probeStreamPhysicalQuality(
         maxBytes: 0,
       },
     );
-    const cr = res.headers.get('content-range') || '';
-    const cl = res.headers.get('content-length') || '';
-    res.body?.cancel?.().catch(() => {});
-
+    void res.body?.cancel().catch(() => {});
+    if (res.status === 408 || res.status === 429 || res.status >= 500) throw new Error(`Audio probe HTTP ${res.status}`);
     if (res.status !== 200 && res.status !== 206) {
       return { streamType: 'unavailable', totalBytes: 0, ratio: 0 };
     }
-    const m = cr.match(/\/(\d+)$/);
-    const total = m ? parseInt(m[1], 10) : parseInt(cl, 10);
-    const totalBytes = isNaN(total) ? 0 : total;
-
+    if (!isMediaContentType(res.headers.get('content-type'), false)) throw new Error('Invalid audio probe content type');
+    const totalBytes = mediaProbeSize(res);
     const evaluation = evaluateStreamTypeByRelativeBytes(totalBytes, expectedDurationSec, nominalBitrateKbps);
     return {
       streamType: evaluation.streamType,
       totalBytes,
       ratio: evaluation.ratio,
     };
-  } catch {
+  } catch (error) {
     signal?.throwIfAborted();
+    if (reportFailure) throw error;
     return { streamType: 'unavailable', totalBytes: 0, ratio: 0 };
   }
 }
@@ -916,6 +966,11 @@ export async function resolvePlayableStream(
     budget.signal.throwIfAborted();
     const result = await resolvePlayableStreamWithinBudget({ ...opts, signal: budget.signal }, env);
     budget.signal.throwIfAborted();
+    // Older engine/cache entries can disagree on these two fields. A preview flag always wins.
+    if (result?.url && (result.isTrial || result.streamType === 'trial')) {
+      if (opts.allowTrial === false) return null;
+      return { ...result, isTrial: true, streamType: 'trial', trialDuration: result.trialDuration || 30 };
+    }
     return result;
   } finally {
     budget.dispose();
@@ -953,11 +1008,16 @@ export function buildStreamCacheIdentifier(input: StreamCacheIdentityInput): str
   ]);
 }
 
+// Only active lookups hold a write lease. A refresh supersedes an older resolution
+// without cancelling other subscribers still waiting for its response.
+const streamCacheWriters = new Map<string, AbortSignal>();
+
 async function resolvePlayableStreamWithinBudget(
   opts: ResolveStreamOptions,
   env?: AppEnv,
 ): Promise<ResolvedStreamInfo | null> {
   const cfg = getSonicConfig(env);
+  const deadline = Date.now() + cfg.timeoutMs;
   const signal = opts.signal;
   signal?.throwIfAborted();
   let cleanId = String(opts.id || '').trim();
@@ -974,7 +1034,9 @@ async function resolvePlayableStreamWithinBudget(
   }
 
   const quality = String(opts.quality || '320').toLowerCase();
-  const nominalBr = quality === '128' ? 128 : quality === 'flac' ? 800 : 320;
+  const nominalBr = ['128', 'standard'].includes(quality) ? 128
+    : ['192', 'higher'].includes(quality) ? 192
+    : ['flac', 'lossless', '999'].includes(quality) ? 800 : 320;
   const allowTrial = opts.allowTrial !== false;
   const policyEpoch = computeContentPolicyEpoch(env);
   const cacheId = buildStreamCacheIdentifier({
@@ -1003,12 +1065,81 @@ async function resolvePlayableStreamWithinBudget(
         ],
       };
     }
+    // A definitive "no playable stream" is remembered briefly: a retry, the HEAD
+    // metadata probe and the quality probes must not replay the whole upstream cascade.
+    if (cached?.value && isRememberedMiss(cached.value)) {
+      return {
+        ...cached.value,
+        cached: true,
+        cacheLevel: cached.cacheLevel,
+        attempts: [
+          ...(cached.value.attempts || []),
+          { provider: 'none', via: `negative-cache:${cached.cacheLevel}`, ok: false, ms: 0, error: 'STREAM_NOT_FOUND' },
+        ],
+      };
+    }
   }
+
+  // A retry must never join a lookup that is allowed to return a stale URL.
+  return withSonicJsonSingleFlight(
+    `stream-resolve:${opts.nocache ? 'refresh' : 'normal'}:${cacheId}`,
+    async (flightSignal) => {
+      const writer = streamCacheWriters.get(cacheId);
+      if (!writer || writer.aborted || opts.nocache) streamCacheWriters.set(cacheId, flightSignal);
+      try {
+        return await resolvePlayableStreamUpstream(
+          { ...opts, signal: flightSignal },
+          env,
+          { cacheId, cacheHitAllowedByPolicy, cleanId, cleanSource, quality, nominalBr, allowTrial, deadline },
+        );
+      } finally {
+        if (streamCacheWriters.get(cacheId) === flightSignal) streamCacheWriters.delete(cacheId);
+      }
+    },
+    signal,
+  );
+}
+
+/** Only a non-degraded licensing answer may short-circuit later lookups. */
+function isRememberedMiss(value: ResolvedStreamInfo): boolean {
+  return value.streamType === 'unavailable' && !value.transient && !value.degraded;
+}
+
+const NEGATIVE_CACHE_FRESH_SEC = 120;
+
+interface StreamResolutionContext {
+  deadline: number;
+  cacheId: string;
+  cacheHitAllowedByPolicy: boolean;
+  cleanId: string;
+  cleanSource: string;
+  quality: string;
+  nominalBr: number;
+  allowTrial: boolean;
+}
+
+async function resolvePlayableStreamUpstream(
+  opts: ResolveStreamOptions,
+  env: AppEnv | undefined,
+  ctx: StreamResolutionContext,
+): Promise<ResolvedStreamInfo | null> {
+  const cfg = getSonicConfig(env);
+  const signal = opts.signal;
+  const { cacheId, cacheHitAllowedByPolicy, cleanId, cleanSource, quality, nominalBr, allowTrial } = ctx;
+  signal?.throwIfAborted();
+  const remember = async (result: ResolvedStreamInfo, fresh = 480, stale = 1200) => {
+    signal?.throwIfAborted();
+    if (streamCacheWriters.get(cacheId) === signal) {
+      await putSonicCachedJson('stream-url-v1', cacheId, result, fresh, stale, env);
+    }
+  };
 
   const attempts: SonicAttempt[] = [];
   let degraded = false;
   let degradedReason: string | undefined;
   let circuitState: CircuitState | undefined;
+  // Set by every catch below: an upstream that failed to answer has not refused the track.
+  let transient = false;
 
   // 2. If running on Cloudflare Pages with Linux Local Engine configured: call VPS first!
   let engineRes: { ok: boolean; data?: { ok: boolean; data?: ResolvedStreamInfo; attempts?: SonicAttempt[]; error?: string }; attempts?: SonicAttempt[]; error?: string; latencyMs: number; status?: number; skippedByCircuit?: boolean; circuitState: CircuitState } | undefined;
@@ -1033,6 +1164,7 @@ async function resolvePlayableStreamWithinBudget(
 
     if (engineRes.ok && engineRes.data?.data?.url) {
       const resolved = engineRes.data.data;
+      if (!allowTrial && (resolved.isTrial || resolved.streamType === 'trial')) return null;
       const mergedAttempts: SonicAttempt[] = [
         { provider: 'local-engine', via: 'local-engine', ok: true, ms: engineRes.latencyMs },
         ...(resolved.attempts || []),
@@ -1043,8 +1175,7 @@ async function resolvePlayableStreamWithinBudget(
         circuitState: 'CLOSED',
         attempts: mergedAttempts,
       };
-      signal?.throwIfAborted();
-      await putSonicCachedJson('stream-url-v1', cacheId, finalInfo, 480, 1200, env);
+      await remember(finalInfo);
       return finalInfo;
     }
 
@@ -1149,8 +1280,7 @@ async function resolvePlayableStreamWithinBudget(
             resolvedTitle: opts.title || undefined,
             resolvedArtist: opts.artist || undefined,
           };
-          signal?.throwIfAborted();
-          await putSonicCachedJson('stream-url-v1', cacheId, out, 480, 1200, env);
+          await remember(out);
           return out;
         } else if (ne?.url && ne.isTrial) {
           attempts.push({
@@ -1185,75 +1315,50 @@ async function resolvePlayableStreamWithinBudget(
         } else {
           attempts.push({ provider: pLabel, via: viaLabel(env), ok: false, ms: Date.now() - pStart, error: 'No direct URL returned' });
         }
-      } else if (cleanSource === 'qq' && cfg.enableQq) {
-        const qq = await resolveQQSingleStream(cleanId, env, signal);
-        if (qq?.url) {
-          const probe = await probeStreamPhysicalQuality(qq.url, 'https://y.qq.com/', 2000, opts.durationSec, nominalBr, signal, env);
-          const isFull = probe.streamType === 'full';
-          attempts.push({ provider: pLabel, via: qq.via, ok: true, ms: Date.now() - pStart });
-          const out: ResolvedStreamInfo = {
-            url: qq.url,
-            provider: pLabel,
-            via: qq.via,
-            isTrial: !isFull,
-            streamType: isFull ? 'full' : 'trial',
-            trialDuration: isFull ? undefined : 30,
-            contentType: 'audio/mp4',
-            referer: 'https://y.qq.com/',
-            corsSafe: false,
-            degraded: false,
-            degradedReason: undefined,
-            circuitState,
-            attempts,
-            resolvedSource: 'qq',
-            resolvedId: cleanId,
-            resolvedTitle: opts.title || undefined,
-            resolvedArtist: opts.artist || undefined,
-          };
-          if (isFull) {
-            signal?.throwIfAborted();
-          await putSonicCachedJson('stream-url-v1', cacheId, out, 480, 1200, env);
-            return out;
-          } else if (allowTrial) {
+      } else if ((cleanSource === 'qq' && cfg.enableQq) || (cleanSource === 'kugou' && cfg.enableKugou)) {
+        const isQq = cleanSource === 'qq';
+        const referer = isQq ? 'https://y.qq.com/' : 'https://m.kugou.com/';
+        const media = isQq
+          ? await resolveQQSingleStream(cleanId, env, signal)
+          : await resolveKugouSingleStream(cleanId, env, signal);
+        if (!media?.url) {
+          attempts.push({ provider: pLabel, via: viaLabel(env, isQq ? 'qq-vkey' : 'kugou-playinfo'), ok: false, ms: Date.now() - pStart, error: 'No direct URL returned' });
+        } else {
+          // Propagate probe failures to the transient path. Catalog fileSize can
+          // describe the original track, not the actual media returned by the CDN.
+          const probe = await probeStreamPhysicalQuality(
+            media.url, referer, 2000, opts.durationSec, media.bitrateKbps ?? nominalBr, signal, env, true,
+          );
+          const isFull = !media.isTrial && probe.streamType === 'full';
+          const usable = isFull || (allowTrial && probe.streamType !== 'unavailable');
+          attempts.push({ provider: pLabel, via: media.via, ok: usable, ms: Date.now() - pStart });
+          if (usable) {
+            const out: ResolvedStreamInfo = {
+              url: media.url,
+              provider: pLabel,
+              via: media.via,
+              isTrial: !isFull,
+              streamType: isFull ? 'full' : 'trial',
+              trialDuration: isFull ? undefined : 30,
+              size: probe.totalBytes,
+              contentType: isQq ? 'audio/mp4' : 'audio/mpeg',
+              referer,
+              corsSafe: !isQq,
+              degraded: false,
+              circuitState,
+              attempts,
+              resolvedSource: cleanSource,
+              resolvedId: cleanId,
+              resolvedTitle: opts.title || undefined,
+              resolvedArtist: opts.artist || undefined,
+            };
+            if (isFull) {
+              await remember(out);
+              return out;
+            }
             trialCandidate = out;
           }
         }
-        attempts.push({ provider: pLabel, via: viaLabel(env, 'qq-vkey'), ok: false, ms: Date.now() - pStart, error: 'Empty vkey purl (region or VIP restricted)' });
-      } else if (cleanSource === 'kugou' && cfg.enableKugou) {
-        const kg = await resolveKugouSingleStream(cleanId, env, signal);
-        if (kg?.url) {
-          const probe = await probeStreamPhysicalQuality(kg.url, 'https://m.kugou.com/', 2000, opts.durationSec, nominalBr, signal, env);
-          const sizeEval = typeof kg.size === 'number' ? evaluateStreamTypeByRelativeBytes(kg.size, opts.durationSec, nominalBr) : null;
-          const isFull = probe.streamType === 'full' || sizeEval?.streamType === 'full';
-          attempts.push({ provider: pLabel, via: kg.via, ok: true, ms: Date.now() - pStart });
-          const out: ResolvedStreamInfo = {
-            url: kg.url,
-            provider: pLabel,
-            via: kg.via,
-            isTrial: !isFull,
-            streamType: isFull ? 'full' : 'trial',
-            trialDuration: isFull ? undefined : 30,
-            size: probe.totalBytes || kg.size,
-            contentType: 'audio/mpeg',
-            corsSafe: true,
-            degraded: false,
-            degradedReason: undefined,
-            circuitState,
-            attempts,
-            resolvedSource: 'kugou',
-            resolvedId: cleanId,
-            resolvedTitle: opts.title || undefined,
-            resolvedArtist: opts.artist || undefined,
-          };
-          if (isFull) {
-            signal?.throwIfAborted();
-          await putSonicCachedJson('stream-url-v1', cacheId, out, 480, 1200, env);
-            return out;
-          } else if (allowTrial) {
-            trialCandidate = out;
-          }
-        }
-        attempts.push({ provider: pLabel, via: viaLabel(env, 'kugou-playinfo'), ok: false, ms: Date.now() - pStart, error: 'Empty playInfo url (VIP or region restricted)' });
       } else if (cleanSource === 'kuwo' && cfg.enableKuwo) {
         const kw = await resolveKuwoSingleStream(cleanId, env, signal);
         if (kw?.url) {
@@ -1277,13 +1382,13 @@ async function resolvePlayableStreamWithinBudget(
             resolvedTitle: opts.title || undefined,
             resolvedArtist: opts.artist || undefined,
           };
-          signal?.throwIfAborted();
-          await putSonicCachedJson('stream-url-v1', cacheId, out, 480, 1200, env);
+          await remember(out);
           return out;
         }
         attempts.push({ provider: pLabel, via: viaLabel(env, 'kuwo-antiserver'), ok: false, ms: Date.now() - pStart, error: 'Restricted or rejected 181KB region prompt' });
       }
     } catch (err: any) {
+      transient = true;
       signal?.throwIfAborted();
       attempts.push({ provider: pLabel, via: viaLabel(env), ok: false, ms: Date.now() - pStart, error: redactSensitiveString(err?.message || 'Native stream error') });
     }
@@ -1305,7 +1410,7 @@ async function resolvePlayableStreamWithinBudget(
   if (allowExternal && cleanId) {
     const gdStart = Date.now();
     const gdSource =
-      cleanSource === 'qq' ? 'tencent' : cleanSource === 'sonic' || cleanSource === 'ncm' ? 'netease' : cleanSource;
+      cleanSource === 'qq' ? 'tencent' : cleanSource === 'sonic' ? 'netease' : cleanSource;
     try {
       const gdUrl = new URL(cfg.upstreamGdstudio);
       gdUrl.searchParams.set('s', Math.random().toString(36).substring(2, 15));
@@ -1348,12 +1453,12 @@ async function resolvePlayableStreamWithinBudget(
             resolvedTitle: opts.title || undefined,
             resolvedArtist: opts.artist || undefined,
           };
-          signal?.throwIfAborted();
-          await putSonicCachedJson('stream-url-v1', cacheId, out, 480, 1200, env);
+          await remember(out);
           return out;
         }
       }
     } catch (err: any) {
+      transient = true;
       signal?.throwIfAborted();
       attempts.push({ provider: 'gdstudio', via: 'external-source', ok: false, ms: Date.now() - gdStart, error: redactSensitiveString(err?.message) });
     }
@@ -1362,14 +1467,20 @@ async function resolvePlayableStreamWithinBudget(
   // 5. Legitimate Free-Catalog Cross-Platform Match (ONLY matches genuinely free full songs; never bypasses VIP DRM)
   let trackTitle = opts.title || '';
   let trackArtist = opts.artist || '';
-  if (!trackTitle && cleanId && cleanSource === 'netease') {
+  // Metadata and optional catalog searches share the same deadline. Leave time
+  // to return an already-authorized preview even if the details endpoint stalls.
+  const matchDeadline = Math.min(ctx.deadline - 100, Date.now() + cfg.crossMatchBudgetMs);
+  const detailMs = Math.min(2000, matchDeadline - Date.now());
+  const needsDetails = !trackTitle && cleanId && cleanSource === 'netease' &&
+    ((cfg.enableFreeCrossMatch && (cfg.enableKugou || cfg.enableKuwo)) || allowExternal);
+  if (needsDetails && detailMs > 0) {
     try {
       const dRes = await nativeFetch(
         `https://music.163.com/api/song/detail/?id=${encodeURIComponent(cleanId)}&ids=%5B${encodeURIComponent(cleanId)}%5D`,
         {
           headers: { 'User-Agent': DESKTOP_UA, Referer: 'https://music.163.com/' },
           signal,
-        }, 2000);
+        }, detailMs);
       if (dRes.ok) {
         const dJson = (await dRes.json()) as any;
         const songObj = dJson?.songs?.[0];
@@ -1379,17 +1490,23 @@ async function resolvePlayableStreamWithinBudget(
             trackArtist = String(songObj.artists[0].name);
           }
         }
+      } else if (dRes.status === 408 || dRes.status === 429 || dRes.status >= 500) {
+        transient = true;
       }
-    } catch { signal?.throwIfAborted(); }
+    } catch {
+      signal?.throwIfAborted();
+      transient = true;
+    }
   }
   const searchKeywords = [trackTitle, trackArtist].filter(Boolean).join(' ').trim();
-  if (cfg.enableFreeCrossMatch && searchKeywords && trackTitle) {
-    const budgetMs = cfg.crossMatchBudgetMs;
-    const matchStart = Date.now();
-    const isBudgetExceeded = () => Date.now() - matchStart >= budgetMs;
+  const budgetMs = matchDeadline - Date.now();
+  if (budgetMs <= 0 && (needsDetails || (cfg.enableFreeCrossMatch && trackTitle))) transient = true;
+  if (cfg.enableFreeCrossMatch && searchKeywords && trackTitle && budgetMs > 0) {
+    const matchBudget = createRuntimeAbortBudget([signal], budgetMs);
 
-    // 4a. Try NetEase free catalog (`fee=0/8`, non-trial) if primary wasn't NetEase
-    if (cleanSource !== 'netease' && cfg.enableNetease && !isBudgetExceeded()) {
+    // With only a title, the requested catalog has not been searched yet.
+    const matchNetease = async (signal: AbortSignal): Promise<ResolvedStreamInfo | null> => {
+      if ((cleanId && cleanSource === 'netease') || !cfg.enableNetease) return null;
       const sStart = Date.now();
       const label = providerLabel('netease', env);
       try {
@@ -1403,7 +1520,7 @@ async function resolvePlayableStreamWithinBudget(
         if (match) {
           const neStream = await resolveNeteaseSingleStream(match.platformId, quality, env, signal);
           if (neStream?.url && !neStream.isTrial) {
-            const probe = await probeStreamPhysicalQuality(neStream.url, undefined, 2000, match.duration || opts.durationSec, nominalBr, signal, env);
+            const probe = await probeStreamPhysicalQuality(neStream.url, undefined, 2000, match.duration || opts.durationSec, providerBitrateKbps(neStream.br) ?? nominalBr, signal, env, true);
             if (probe.streamType === 'full') {
               attempts.push({ provider: label, via: `${neStream.via}:free-match`, ok: true, ms: Date.now() - sStart });
               const out: ResolvedStreamInfo = {
@@ -1425,83 +1542,84 @@ async function resolvePlayableStreamWithinBudget(
                 resolvedTitle: match.title,
                 resolvedArtist: match.artist,
               };
-              signal?.throwIfAborted();
-          await putSonicCachedJson('stream-url-v1', cacheId, out, 480, 1200, env);
               return out;
             }
           }
         }
         attempts.push({ provider: label, via: viaLabel(env, 'free-match'), ok: false, ms: Date.now() - sStart, error: 'No verified free full-length match' });
       } catch (err: any) {
+        transient = true;
         signal?.throwIfAborted();
         attempts.push({ provider: label, via: viaLabel(env, 'free-match'), ok: false, ms: Date.now() - sStart, error: redactSensitiveString(err?.message) });
       }
-    }
+      return null;
+    };
 
     // 4b. Try Kugou genuinely free (`privilege=0`) tracks
-    if (cleanSource !== 'kugou' && cfg.enableKugou && !isBudgetExceeded()) {
+    const matchKugou = async (signal: AbortSignal): Promise<ResolvedStreamInfo | null> => {
+      if ((cleanId && cleanSource === 'kugou') || !cfg.enableKugou) return null;
       const sStart = Date.now();
       const label = providerLabel('kugou', env);
       try {
-        const timeoutRemaining = Math.min(3000, Math.max(500, budgetMs - (Date.now() - matchStart)));
         const kgRes = await nativeFetch(
           `http://mobilecdn.kugou.com/api/v3/search/song?format=json&keyword=${encodeURIComponent(searchKeywords)}&page=1&pagesize=5&showtype=1`,
-          { headers: { 'User-Agent': DESKTOP_UA }, signal }, timeoutRemaining);
-        if (kgRes.ok) {
-          const kgJson = (await kgRes.json()) as any;
-          const freeItem = (kgJson?.data?.info || []).find(
-            (it: any) =>
-              (it.privilege === 0 || it.privilege === 8) &&
-              titlesMatchStrictly(trackTitle, String(it.songname || '')) &&
-              artistsMatchStrictly(trackArtist, String(it.singername || ''), cfg.crossMatchArtistSimilarity) &&
-              (!opts.durationSec || !it.duration || Math.abs(it.duration - opts.durationSec) <= cfg.crossMatchDurationToleranceSec),
-          );
-          if (freeItem?.hash) {
-            const kgStream = await resolveKugouSingleStream(freeItem.hash, env, signal);
-            if (kgStream?.url) {
-              const probe = await probeStreamPhysicalQuality(kgStream.url, 'https://m.kugou.com/', 2000, freeItem.duration || opts.durationSec, nominalBr, signal, env);
-              if (probe.streamType === 'full') {
-                attempts.push({ provider: label, via: `${kgStream.via}:free-match`, ok: true, ms: Date.now() - sStart });
-                const out: ResolvedStreamInfo = {
-                  url: kgStream.url,
-                  provider: label,
-                  via: `${kgStream.via}:free-match`,
-                  isTrial: false,
-                  streamType: 'full',
-                  size: probe.totalBytes || kgStream.size,
-                  contentType: 'audio/mpeg',
-                  corsSafe: true,
-                  degraded: false,
-                  degradedReason: undefined,
-                  circuitState,
-                  attempts,
-                  resolvedSource: 'kugou',
-                  resolvedId: freeItem.hash,
-                  resolvedTitle: String(freeItem.songname || trackTitle),
-                  resolvedArtist: String(freeItem.singername || trackArtist),
-                };
-                signal?.throwIfAborted();
-          await putSonicCachedJson('stream-url-v1', cacheId, out, 480, 1200, env);
-                return out;
-              }
+          { headers: { 'User-Agent': DESKTOP_UA }, signal }, Math.min(3000, budgetMs));
+        if (!kgRes.ok) throw new Error(`Kugou search HTTP ${kgRes.status}`);
+        const kgJson = (await kgRes.json()) as any;
+        const freeItem = (kgJson?.data?.info || []).find(
+          (it: any) =>
+            (it.privilege === 0 || it.privilege === 8) &&
+            titlesMatchStrictly(trackTitle, String(it.songname || '')) &&
+            artistsMatchStrictly(trackArtist, String(it.singername || ''), cfg.crossMatchArtistSimilarity) &&
+            (!opts.durationSec || !it.duration || Math.abs(it.duration - opts.durationSec) <= cfg.crossMatchDurationToleranceSec),
+        );
+        if (freeItem?.hash) {
+          const kgStream = await resolveKugouSingleStream(freeItem.hash, env, signal);
+          if (kgStream?.url && !kgStream.isTrial) {
+            const probe = await probeStreamPhysicalQuality(kgStream.url, 'https://m.kugou.com/', 2000, freeItem.duration || opts.durationSec, kgStream.bitrateKbps ?? nominalBr, signal, env, true);
+            if (probe.streamType === 'full') {
+              attempts.push({ provider: label, via: `${kgStream.via}:free-match`, ok: true, ms: Date.now() - sStart });
+              const out: ResolvedStreamInfo = {
+                url: kgStream.url,
+                provider: label,
+                via: `${kgStream.via}:free-match`,
+                isTrial: false,
+                streamType: 'full',
+                size: probe.totalBytes,
+                contentType: 'audio/mpeg',
+                referer: 'https://m.kugou.com/',
+                corsSafe: true,
+                degraded: false,
+                degradedReason: undefined,
+                circuitState,
+                attempts,
+                resolvedSource: 'kugou',
+                resolvedId: freeItem.hash,
+                resolvedTitle: String(freeItem.songname || trackTitle),
+                resolvedArtist: String(freeItem.singername || trackArtist),
+              };
+              return out;
             }
           }
         }
         attempts.push({ provider: label, via: viaLabel(env, 'free-match'), ok: false, ms: Date.now() - sStart, error: 'No verified free full-length match' });
       } catch (err: any) {
+        transient = true;
         signal?.throwIfAborted();
         attempts.push({ provider: label, via: viaLabel(env, 'free-match'), ok: false, ms: Date.now() - sStart, error: redactSensitiveString(err?.message) });
       }
-    }
+      return null;
+    };
 
     // 4c. Try Kuwo verified free full-length tracks (rejects `/nf/resource/` 181KB clips!)
-    if (cleanSource !== 'kuwo' && cfg.enableKuwo && !isBudgetExceeded()) {
+    const matchKuwo = async (signal: AbortSignal): Promise<ResolvedStreamInfo | null> => {
+      if ((cleanId && cleanSource === 'kuwo') || !cfg.enableKuwo) return null;
       const sStart = Date.now();
       const label = providerLabel('kuwo', env);
       try {
-        const kwTracks = await searchKuwoNative(searchKeywords, 4, 1, signal);
+        const kwTracks = await searchKuwoNative(searchKeywords, 4, 1, signal, true);
         for (const kt of kwTracks) {
-          if (isBudgetExceeded()) break;
+          signal.throwIfAborted();
           if (
             titlesMatchStrictly(trackTitle, kt.title) &&
             artistsMatchStrictly(trackArtist, kt.artist, cfg.crossMatchArtistSimilarity) &&
@@ -1509,7 +1627,7 @@ async function resolvePlayableStreamWithinBudget(
           ) {
             const kwStream = await resolveKuwoSingleStream(kt.platformId, env, signal);
             if (kwStream?.url) {
-              const probe = await probeStreamPhysicalQuality(kwStream.url, 'https://www.kuwo.cn/', 2000, kt.duration || opts.durationSec, nominalBr, signal, env);
+              const probe = evaluateStreamTypeByRelativeBytes(kwStream.size, kt.duration || opts.durationSec, nominalBr);
               if (probe.streamType === 'full') {
                 attempts.push({ provider: label, via: `${kwStream.via}:free-match`, ok: true, ms: Date.now() - sStart });
                 const out: ResolvedStreamInfo = {
@@ -1518,7 +1636,7 @@ async function resolvePlayableStreamWithinBudget(
                   via: `${kwStream.via}:free-match`,
                   isTrial: false,
                   streamType: 'full',
-                  size: probe.totalBytes || kwStream.size,
+                  size: kwStream.size,
                   contentType: 'audio/mpeg',
                   referer: 'https://www.kuwo.cn/',
                   corsSafe: false,
@@ -1531,8 +1649,6 @@ async function resolvePlayableStreamWithinBudget(
                   resolvedTitle: kt.title,
                   resolvedArtist: kt.artist,
                 };
-                signal?.throwIfAborted();
-          await putSonicCachedJson('stream-url-v1', cacheId, out, 480, 1200, env);
                 return out;
               }
             }
@@ -1540,9 +1656,29 @@ async function resolvePlayableStreamWithinBudget(
         }
         attempts.push({ provider: label, via: viaLabel(env, 'free-match'), ok: false, ms: Date.now() - sStart, error: 'No verified full-length free stream' });
       } catch (err: any) {
+        transient = true;
         signal?.throwIfAborted();
         attempts.push({ provider: label, via: viaLabel(env, 'free-match'), ok: false, ms: Date.now() - sStart, error: redactSensitiveString(err?.message) });
       }
+      return null;
+    };
+
+    // Only the first verified full match may publish a URL. A slow catalog must
+    // neither delay it nor overwrite its provider/ID in the cache afterwards.
+    const lookups = [matchNetease, matchKugou, matchKuwo];
+    const matched = await Promise.any(lookups.map(async lookup => {
+      const result = await lookup(matchBudget.signal);
+      matchBudget.signal.throwIfAborted();
+      if (!result) throw new Error('No full match');
+      return result;
+    })).catch(() => null);
+    if (matchBudget.signal.aborted) transient = true;
+    matchBudget.abort(new DOMException('Catalog lookup complete', 'AbortError'));
+    signal?.throwIfAborted();
+    if (matched) {
+      const selected = { ...matched, attempts: [...attempts] };
+      await remember(selected);
+      return selected;
     }
   }
 
@@ -1550,7 +1686,7 @@ async function resolvePlayableStreamWithinBudget(
   if (allowExternal && (cleanId || trackTitle || searchKeywords)) {
     const gdStart = Date.now();
     const gdSource =
-      cleanSource === 'qq' ? 'tencent' : cleanSource === 'sonic' || cleanSource === 'ncm' ? 'netease' : cleanSource;
+      cleanSource === 'qq' ? 'tencent' : cleanSource === 'sonic' ? 'netease' : cleanSource;
     try {
       // 5a. Direct ID Lookup via External Source
       if (cleanId) {
@@ -1595,8 +1731,7 @@ async function resolvePlayableStreamWithinBudget(
               resolvedTitle: trackTitle || undefined,
               resolvedArtist: trackArtist || undefined,
             };
-            signal?.throwIfAborted();
-          await putSonicCachedJson('stream-url-v1', cacheId, out, 480, 1200, env);
+            await remember(out);
             return out;
           }
         }
@@ -1698,8 +1833,7 @@ async function resolvePlayableStreamWithinBudget(
                     resolvedTitle: matchedTitle,
                     resolvedArtist: matchedArtist,
                   };
-                  signal?.throwIfAborted();
-          await putSonicCachedJson('stream-url-v1', cacheId, out, 480, 1200, env);
+                  await remember(out);
                   return out;
                 }
               }
@@ -1712,6 +1846,7 @@ async function resolvePlayableStreamWithinBudget(
 
       attempts.push({ provider: 'gdstudio', via: 'external-source', ok: false, ms: Date.now() - gdStart, error: 'External source did not return a playable stream' });
     } catch (err: any) {
+      transient = true;
       signal?.throwIfAborted();
       attempts.push({ provider: 'gdstudio', via: 'external-source', ok: false, ms: Date.now() - gdStart, error: redactSensitiveString(err?.message) });
     }
@@ -1728,7 +1863,7 @@ async function resolvePlayableStreamWithinBudget(
     };
   }
 
-  return {
+  const unavailable: ResolvedStreamInfo = {
     url: '',
     provider: 'none',
     via: viaLabel(env),
@@ -1739,7 +1874,15 @@ async function resolvePlayableStreamWithinBudget(
     degradedReason,
     circuitState,
     attempts,
+    transient,
   };
+  // Remember a definitive licensing answer so a retry, the HEAD metadata probe and
+  // the quality probes all get the same 404 at once. A degraded engine or an
+  // upstream that failed to answer says nothing about the track: ask again.
+  if (!transient && !degraded) {
+    await remember(unavailable, NEGATIVE_CACHE_FRESH_SEC, NEGATIVE_CACHE_FRESH_SEC);
+  }
+  return unavailable;
 }
 
 export function sonicTrackToLegacySongItem(t: SonicSearchTrack): SongItem {

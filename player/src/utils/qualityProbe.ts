@@ -3,6 +3,8 @@
  * 提供全站统一的音频规格真实探测、内存缓存、并发控制与音质真伪判定
  */
 import i18n from '@/languages'
+import type { Song } from '@/stores/interface'
+import { requiresFullStream, songPlaybackSource } from '@/utils/audioUtils'
 
 export type QualityLevel = 'lossless' | 'exhigh' | 'standard'
 
@@ -50,8 +52,12 @@ export interface SongProbeResult {
   probedAt: number
 }
 
-// 内存缓存: songId -> SongProbeResult
+// 同一展示 ID 换源后，旧平台的码率和可用档位不再有效。
 const probeCache = new Map<string, SongProbeResult>()
+const probeCacheKey = (song: Partial<Song>) => {
+  const pair = songPlaybackSource(song)
+  return JSON.stringify([song.id, pair?.platform, pair?.platformId, requiresFullStream(song)])
+}
 
 // 记录各歌曲进行中的 AbortController
 const activeControllers = new Map<string, AbortController>()
@@ -125,7 +131,7 @@ export function extractFormatLabel(contentType: string, fallbackLevel: QualityLe
   return 'MP3'
 }
 
-/** 构造与 download.ts 完全一致的请求 URL */
+/** 构造与当前源绑定的请求 URL，避免三个档位探测同一个过期地址。 */
 export function buildProbeUrl(song: any, level: QualityLevel): string {
   const brMap: Record<QualityLevel, string> = {
     lossless: 'lossless',
@@ -133,20 +139,19 @@ export function buildProbeUrl(song: any, level: QualityLevel): string {
     standard: '128',
   }
   const br = brMap[level] || '320'
-
-  const found = song.qualities?.find((q: any) => q.level === level)
-  if (found && found.streamUrl) {
-    return found.streamUrl
+  const pair = songPlaybackSource(song)
+  // 只复制当前有效的平台绑定，不把历史签名、直链或 nocache 带入三档探测。
+  if (!pair) throw new Error('No verified audio source mapping')
+  const params = new URLSearchParams({ id: pair.platformId, source: pair.platform })
+  params.set('br', br)
+  params.set('quality', br)
+  if (requiresFullStream(song)) params.set('allowTrial', '0')
+  if (song.name) params.set('title', String(song.name))
+  if (song.artist) params.set('artist', String(song.artist))
+  if (song.duration) {
+    params.set('duration', String(Math.round(song.duration > 1000 ? song.duration / 1000 : song.duration)))
   }
-
-  const songId = encodeURIComponent(String(song.id || ''))
-  const title = encodeURIComponent(song.name || '')
-  const artist = encodeURIComponent(song.artist || '')
-  // 第一方聚合曲目回退到自身来源，避免命中网关策略禁用的商业源
-  const ownStreamUrl = song.streamUrl || song.url || ''
-  if (ownStreamUrl) return ownStreamUrl
-  const fallbackSource = song.sources?.[0]?.platform || 'netease'
-  return `/api/music/stream?id=${songId}&source=${encodeURIComponent(fallbackSource)}&br=${br}&title=${title}&artist=${artist}`
+  return `/api/music/stream?${params.toString()}`
 }
 
 /**
@@ -164,15 +169,19 @@ export function cancelSongProbe(songId: string | number): void {
 /**
  * 获取指定歌曲的缓存探测结果（若有）
  */
-export function getCachedProbeResult(songId: string | number): SongProbeResult | null {
-  return probeCache.get(String(songId)) || null
+export function getCachedProbeResult(song: Partial<Song>): SongProbeResult | null {
+  const key = probeCacheKey(song)
+  const cached = probeCache.get(key)
+  if (cached && Date.now() - cached.probedAt < 5 * 60_000) return cached
+  probeCache.delete(key)
+  return null
 }
 
 /**
  * 探测单个档位
  */
 async function probeTier(
-  song: any,
+  streamUrl: string,
   level: QualityLevel,
   parentSignal: AbortSignal,
   durationSec: number
@@ -186,8 +195,10 @@ async function probeTier(
   error: any
 }> {
   const release = await acquireSlot()
-  const streamUrl = buildProbeUrl(song, level)
-
+  if (parentSignal.aborted) {
+    release()
+    throw new DOMException('Probe aborted', 'AbortError')
+  }
   // 8 秒超时控制与中止级联
   const timeoutCtrl = new AbortController()
   let timedOut = false
@@ -224,7 +235,8 @@ async function probeTier(
     }
     if (!totalBytes) {
       const cl = res.headers.get('content-length')
-      if (cl && (status === 200 || status === 206)) {
+      // 206 的 Content-Length 只是本次返回的字节数，不是整首歌大小。
+      if (cl && status === 200) {
         totalBytes = parseInt(cl, 10)
       }
     }
@@ -275,10 +287,10 @@ export async function probeSongQualities(
   }
 
   const songId = String(song.id)
-
-  if (!options.forceRefresh && probeCache.has(songId)) {
-    return probeCache.get(songId)!
-  }
+  const key = probeCacheKey(song)
+  const cached = getCachedProbeResult(song)
+  if (!options.forceRefresh && cached) return cached
+  probeCache.delete(key)
 
   // 中止此前的探测
   cancelSongProbe(songId)
@@ -302,11 +314,10 @@ export async function probeSongQualities(
     : 0
 
   try {
-    // 3 个档位并发探测 (受并发限制器调控)
+    const probe = (level: QualityLevel) =>
+      probeTier(buildProbeUrl(song, level), level, parentCtrl.signal, durationSec)
     const [sqRaw, hqRaw, stdRaw] = await Promise.all([
-      probeTier(song, 'lossless', parentCtrl.signal, durationSec),
-      probeTier(song, 'exhigh', parentCtrl.signal, durationSec),
-      probeTier(song, 'standard', parentCtrl.signal, durationSec),
+      probe('lossless'), probe('exhigh'), probe('standard'),
     ])
 
     if (parentCtrl.signal.aborted) {
@@ -318,6 +329,7 @@ export async function probeSongQualities(
     const stdOk = Boolean(
       stdRaw.status &&
       (stdRaw.status === 200 || stdRaw.status === 206) &&
+      /^audio\//i.test(stdRaw.contentType) &&
       stdRaw.totalBytes &&
       stdRaw.totalBytes > 0
     )
@@ -346,6 +358,7 @@ export async function probeSongQualities(
     const hqStatusOk = Boolean(
       hqRaw.status &&
       (hqRaw.status === 200 || hqRaw.status === 206) &&
+      /^audio\//i.test(hqRaw.contentType) &&
       hqRaw.totalBytes &&
       hqRaw.totalBytes > 0
     )
@@ -389,6 +402,7 @@ export async function probeSongQualities(
     const sqStatusOk = Boolean(
       sqRaw.status &&
       (sqRaw.status === 200 || sqRaw.status === 206) &&
+      /^audio\//i.test(sqRaw.contentType) &&
       sqRaw.totalBytes &&
       sqRaw.totalBytes > 0
     )
@@ -451,9 +465,11 @@ export async function probeSongQualities(
       probedAt: Date.now(),
     }
 
-    probeCache.set(songId, result)
+    if (!standardItem.isUnknown && !exhighItem.isUnknown && !losslessItem.isUnknown && key === probeCacheKey(song)) {
+      probeCache.set(key, result)
+    }
     return result
   } finally {
-    activeControllers.delete(songId)
+    if (activeControllers.get(songId) === parentCtrl) activeControllers.delete(songId)
   }
 }

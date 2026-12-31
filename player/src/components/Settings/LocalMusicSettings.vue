@@ -133,7 +133,7 @@ const handlePlayOne = (music: any) => {
     @dragleave="handleDragLeave"
   >
     <!-- 头部操作栏 -->
-    <div class="flex items-center justify-between border-b border-glass p-6">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-glass p-4 sm:p-6">
       <div class="flex items-center gap-4">
         <div
           class="flex h-12 w-12 items-center justify-center rounded-xl bg-linear-to-br from-cyan-500 to-blue-600 shadow-md"
@@ -300,8 +300,8 @@ const handlePlayOne = (music: any) => {
               <span class="icon-[mdi--music] h-6 w-6"></span>
             </div>
             <div class="min-w-0 flex-1">
-              <p class="text-primary mb-1 truncate text-sm font-semibold">{{ music.name }}</p>
-              <div class="text-primary/60 flex items-center gap-3 text-xs">
+              <p class="text-primary mb-1 wrap-anywhere text-sm font-semibold">{{ music.name }}</p>
+              <div class="text-primary/60 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                 <span class="flex items-center gap-1">
                   <span class="icon-[mdi--clock-outline] h-3.5 w-3.5"></span>
                   {{ formatTime(music.duration) }}

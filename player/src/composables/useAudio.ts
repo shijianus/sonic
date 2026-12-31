@@ -133,8 +133,8 @@ export const useAudio = () => {
     audioStore.addSongs(songs)
   }
 
-  const removeSong = (songId: string | number) => {
-    audioStore.removeSong(songId)
+  const removeSong = (song: Song | string | number) => {
+    audioStore.removeSong(song)
   }
 
   const clearPlaylist = () => {
@@ -156,12 +156,12 @@ export const useAudio = () => {
     audioStore.moveSong(fromIndex, toIndex)
   }
 
-  const queueNext = (songId: string | number) => {
-    audioStore.queueNext(songId)
+  const queueNext = (song: Song | string | number) => {
+    audioStore.queueNext(song)
   }
 
-  const removeSongs = (ids: Array<string | number>) => {
-    audioStore.removeSongs(ids)
+  const removeSongs = (songs: Array<Song | string | number>) => {
+    audioStore.removeSongs(songs)
   }
 
   const setPlaylist = (songs: Song[], startIndex?: number) => {

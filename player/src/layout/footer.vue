@@ -14,6 +14,7 @@ import { useI18n } from 'vue-i18n'
 import { getColorPalette } from '@/utils/colorExtractor'
 import { adaptColorsForTheme } from '@/utils/colorThemeAdapter'
 import { formatCoverUrl } from '@/utils/imageUrl'
+import { musicStreamUrl, requiresFullStream, songPlaybackSource } from '@/utils/audioUtils'
 import { gsap } from 'gsap'
 import { useDownloadStore } from '@/stores/modules/download'
 import { useToastStore } from '@/stores/modules/toast'
@@ -209,18 +210,14 @@ watch(
   { immediate: true }
 )
 
-// 监听播放状态，控制音频分析
+// 音频输出也经过 AudioContext，关闭频谱只应停止绘制。
 watch(
-  isPlaying,
-  (playing: any) => {
-    if (playing && audioVisualizer.value.enabledInFooter) {
-      if (isAnalyserInitialized.value) {
-        startAnalyser()
-        resumeAnalyser()
-      }
-    } else {
-      stopAnalyser()
-    }
+  [isPlaying, () => audioVisualizer.value.enabledInFooter, isAnalyserInitialized],
+  ([playing, enabled, initialized]) => {
+    if (!initialized) return
+    if (playing) void resumeAnalyser()
+    if (playing && enabled) startAnalyser()
+    else stopAnalyser()
   },
   { immediate: true }
 )
@@ -239,10 +236,6 @@ watch(
   audioElement => {
     if (audioElement && !isAnalyserInitialized.value) {
       initAnalyser(audioElement)
-      if (isPlaying.value && audioVisualizer.value.enabledInFooter) {
-        startAnalyser()
-        resumeAnalyser()
-      }
     }
   }
 )
@@ -256,7 +249,6 @@ onUnmounted(() => {
 import {
   probeSongQualities,
   getCachedProbeResult,
-  cancelSongProbe,
   qualityLabel,
   qualityReason,
   type SongProbeResult,
@@ -276,6 +268,13 @@ let qualityToastTimer: any = null
 const currentSongProbe = ref<SongProbeResult | null>(null)
 
 const currentQualityLevel = computed<QualityLevel>(() => {
+  const gateway = musicStreamUrl(currentSong.value?.url)
+  if (gateway) {
+    const requested = gateway.searchParams.get('quality') || gateway.searchParams.get('br')
+    if (requested === 'lossless' || requested === 'flac') return 'lossless'
+    if (requested === '128' || requested === 'standard') return 'standard'
+    return 'exhigh'
+  }
   const badge = currentSong.value?.qualityBadge
   if (badge === 'SQ') return 'lossless'
   if (badge === 'HQ') return 'exhigh'
@@ -302,78 +301,33 @@ const effectiveQualityLevel = computed<QualityLevel>(() => {
   return 'standard'
 })
 
-let probingSongId = ''
-
-// 触发音质探测（仅在打开浮层或当前档位非标准需判断降级时触发）
-const triggerProbeIfNeeded = async () => {
+// 三档探测只在打开音质菜单时发起，不与每次起播和切歌竞争媒体连接。
+const qualitySource = computed(() => {
   const song = currentSong.value
-  if (!song || !song.id) {
+  if (!song || song.isLocal) return ''
+  const pair = songPlaybackSource(song)
+  return pair ? JSON.stringify([song.id, pair.platform, pair.platformId, requiresFullStream(song)]) : ''
+})
+
+watch([qualitySource, showQualityMenu, isLoading], async ([source, open, loading], previous, onCleanup) => {
+  const song = currentSong.value
+  if (!song || !source) {
     currentSongProbe.value = null
+    showQualityMenu.value = false
     return
   }
+  if (source !== previous?.[0] || open) currentSongProbe.value = getCachedProbeResult(song)
+  if (!open || loading || currentSongProbe.value) return
 
-  const cached = getCachedProbeResult(song.id)
-  if (cached) {
-    currentSongProbe.value = cached
-    return
-  }
-
-  if (probingSongId === String(song.id)) {
-    return
-  }
-
-  // 只在用户打开音质浮层，或需要判断降级（当前请求档位不是标准）时才探测
-  const needsProbe = showQualityMenu.value || currentQualityLevel.value !== 'standard'
-  if (!needsProbe) {
-    return
-  }
-
-  probingSongId = String(song.id)
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
   try {
-    const res = await probeSongQualities(song)
-    if (currentSong.value && String(currentSong.value.id) === String(song.id)) {
-      currentSongProbe.value = res
-    }
-  } catch (e) {
-    // 探测异常或中止维持兜底
-  } finally {
-    if (probingSongId === String(song.id)) {
-      probingSongId = ''
-    }
+    const result = await probeSongQualities(song, { signal: controller.signal })
+    if (!controller.signal.aborted && qualitySource.value === source) currentSongProbe.value = result
+  } catch {
+    // 关闭菜单或切歌会取消未完成的探测。
   }
-}
-
-// 监听当前歌曲变化，切歌时取消旧歌未完成探测
-watch(
-  () => currentSong.value,
-  (newSong, oldSong) => {
-    if (oldSong?.id && String(oldSong.id) !== String(newSong?.id)) {
-      cancelSongProbe(oldSong.id)
-    }
-    if (!newSong || !newSong.id) {
-      currentSongProbe.value = null
-      return
-    }
-    const cached = getCachedProbeResult(newSong.id)
-    if (cached) {
-      currentSongProbe.value = cached
-      return
-    }
-    currentSongProbe.value = null
-    triggerProbeIfNeeded()
-  },
-  { immediate: true }
-)
-
-// 监听浮层展开状态：用户打开浮层时按需探测
-watch(
-  () => showQualityMenu.value,
-  (isOpen) => {
-    if (isOpen) {
-      triggerProbeIfNeeded()
-    }
-  }
-)
+}, { immediate: true })
 
 // 可用档位列表（由探测数据驱动）
 const availableQualities = computed(() => {
@@ -413,7 +367,7 @@ const qualityDisplayInfo = computed(() => {
   const nominalBadge = qualityLabel(reqLevel)
 
   if (!probe) {
-    const isProbing = reqLevel !== 'standard' || showQualityMenu.value
+    const isProbing = showQualityMenu.value && !!qualitySource.value
     return {
       badge: nominalBadge,
       tooltip: isProbing
@@ -481,9 +435,10 @@ const menuCoords = ref({ bottom: 0, right: 0 })
 const updateQualityMenuPosition = () => {
   if (!qualityBtnRef.value) return
   const rect = qualityBtnRef.value.getBoundingClientRect()
+  const width = Math.min(320, window.innerWidth - 32)
   menuCoords.value = {
     bottom: Math.max(16, window.innerHeight - rect.top + 10),
-    right: Math.max(16, window.innerWidth - rect.right),
+    right: Math.max(16, Math.min(window.innerWidth - rect.right, window.innerWidth - width - 16)),
   }
 }
 
@@ -701,16 +656,16 @@ const emit = defineEmits(['show'])
         </div>
         <div
           v-if="footerLyrics.enabled && mergedLines.length"
-          class="footer-lyrics flex min-w-0 flex-col justify-around"
+          class="footer-lyrics flex min-w-0 flex-col justify-around break-words whitespace-normal"
         >
           <template v-for="mode in footerLyrics.modes" :key="mode">
-            <p v-if="mode === 'original'" class="text-primary/80 truncate text-sm">
+            <p v-if="mode === 'original'" class="text-primary/80 text-sm">
               {{ mergedLines[currentLyricIndex]?.ori || '' }}
             </p>
-            <p v-else-if="mode === 'trans'" class="text-primary/70 truncate text-xs">
+            <p v-else-if="mode === 'trans'" class="text-primary/70 text-xs">
               {{ mergedLines[currentLyricIndex]?.tran || '' }}
             </p>
-            <p v-else-if="mode === 'roma'" class="text-primary/70 truncate text-xs">
+            <p v-else-if="mode === 'roma'" class="text-primary/70 text-xs">
               {{ mergedLines[currentLyricIndex]?.roma || '' }}
             </p>
           </template>
@@ -784,7 +739,7 @@ const emit = defineEmits(['show'])
       <!-- 右侧：音质切换、下载、音量和其他控制 -->
       <div class="footer-tools relative flex flex-1 items-center justify-end gap-2.5 sm:gap-3.5">
         <!-- 音质切换按钮 -->
-        <div v-if="currentSong" class="relative">
+        <div v-if="qualitySource" class="relative">
           <button
             id="footer-quality-btn"
             ref="qualityBtnRef"
@@ -825,7 +780,7 @@ const emit = defineEmits(['show'])
                 right: `${menuCoords.right}px`,
                 zIndex: 60,
               }"
-              class="quality-panel-popover w-64 overflow-hidden rounded-2xl select-none"
+              class="quality-panel-popover w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl select-none"
               @keydown="handleQualityMenuKeydown"
             >
               <!-- 顶部标题 -->
@@ -864,7 +819,7 @@ const emit = defineEmits(['show'])
                         : 'border border-transparent text-primary/85 hover:bg-[var(--glass-interactive-hover-muted)] hover:text-primary cursor-pointer'
                   ]"
                 >
-                  <div class="flex items-center gap-1.5 min-w-0 pr-1">
+                  <div class="flex shrink-0 items-center gap-1.5 pr-2">
                     <!-- 左侧指示条 -->
                     <span
                       class="w-1 h-3.5 rounded-full transition-all duration-150 shrink-0"
@@ -886,7 +841,7 @@ const emit = defineEmits(['show'])
                   </div>
                   <!-- 右侧：真实规格或置灰原因 (不可用原因文字统一 13px) -->
                   <span
-                    class="shrink-0 transition-colors text-right pl-1"
+                    class="min-w-0 wrap-anywhere whitespace-normal transition-colors text-right"
                     :class="[
                       !q.isAvailable
                         ? 'text-[13px] text-primary/65 font-normal font-sans'
@@ -905,7 +860,7 @@ const emit = defineEmits(['show'])
 
         <!-- 当前歌曲下载按钮 -->
         <Button
-          v-if="currentSong"
+          v-if="qualitySource"
           variant="text"
           size="none"
           icon="icon-[mdi--tray-arrow-down]"

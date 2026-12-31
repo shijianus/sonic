@@ -117,11 +117,11 @@ const playSongAt = (id: string | number) => {
                 />
               </div>
               <div class="min-w-0 flex-1">
-                <p class="text-primary truncate text-sm font-semibold group-hover:text-sky-300">
+                <p class="text-primary wrap-anywhere text-sm font-semibold group-hover:text-sky-300">
                   {{ item.name }}
                 </p>
-                <p class="truncate text-xs text-primary/60">{{ item.artist }}</p>
-                <p class="mt-0.5 truncate text-[11px] text-primary/40">
+                <p class="wrap-anywhere text-xs text-primary/60">{{ item.artist }}</p>
+                <p class="mt-0.5 wrap-anywhere text-[11px] text-primary/40">
                   {{ formatDate(item.likedAt) }}
                 </p>
               </div>
@@ -185,7 +185,7 @@ const playSongAt = (id: string | number) => {
                   />
                 </div>
                 <div class="p-3">
-                  <p class="text-primary mb-1 line-clamp-2 text-sm leading-snug font-semibold">
+                  <p class="text-primary mb-1 wrap-anywhere text-sm leading-snug font-semibold">
                     {{ pl.name }}
                   </p>
                   <p class="text-primary/60 text-xs">
@@ -223,10 +223,10 @@ const playSongAt = (id: string | number) => {
                 />
               </div>
               <div class="min-w-0 flex-1 py-1">
-                <p class="text-primary mb-1 line-clamp-2 text-sm font-medium group-hover:text-sky-300">
+                <p class="text-primary mb-1 wrap-anywhere text-sm font-medium group-hover:text-sky-300">
                   {{ mv.name }}
                 </p>
-                <p class="text-primary/50 truncate text-xs">{{ mv.artist }}</p>
+                <p class="text-primary/50 wrap-anywhere text-xs">{{ mv.artist }}</p>
               </div>
             </router-link>
           </div>

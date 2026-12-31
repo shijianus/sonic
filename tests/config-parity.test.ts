@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { getSonicConfig, SONIC_UA } from '../functions/_lib/sonic/config'
+import { getSonicConfig, ncmRealIpParam, SONIC_UA } from '../functions/_lib/sonic/config'
+import { resolveSongSourceIdentity } from '../functions/_lib/sonic/licensing'
 import type { AppEnv } from '../functions/_lib/types'
 
 describe('Sonic configuration parity', () => {
@@ -23,6 +24,22 @@ describe('Sonic configuration parity', () => {
       getSonicConfig({ SONIC_ENABLE_FREE_CROSS_MATCH: '', SONIC_ENABLE_FREE_MATCH: '0' } as AppEnv)
         .enableFreeCrossMatch,
     ).toBe(false)
+  })
+
+  it('leaves the optional NetEase egress address unset unless configured', () => {
+    expect(getSonicConfig({} as AppEnv).realIp).toBe('')
+    expect(ncmRealIpParam('')).toBe('')
+    expect(ncmRealIpParam('198.51.100.9')).toBe('&realIP=198.51.100.9')
+    expect(ncmRealIpParam('198.51.100.9&token=x')).toBe('&realIP=198.51.100.9%26token%3Dx')
+  })
+
+  it.each([
+    ['qq:0039MnYb0qxYig', 'netease', { source: 'qq', id: '0039MnYb0qxYig' }],
+    ['tencent:0039MnYb0qxYig', undefined, { source: 'qq', id: '0039MnYb0qxYig' }],
+    ['ncm:186016', 'qq', { source: 'netease', id: '186016' }],
+    ['0039MnYb0qxYig', 'qq', { source: 'qq', id: '0039MnYb0qxYig' }],
+  ])('keeps provider and track identity paired for %s', (id, source, pair) => {
+    expect(resolveSongSourceIdentity(source ?? null, id)).toEqual(pair)
   })
 
   it('keeps cross-source matching enabled by default', () => {

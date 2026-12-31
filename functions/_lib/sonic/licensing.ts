@@ -267,6 +267,17 @@ export function normalizeSourceId(raw: string): string {
   return s;
 }
 
+export function resolveSongSourceIdentity(sourceValue: string | null | undefined, idValue: string | null | undefined) {
+  let source = normalizeSourceId(sourceValue || 'netease') || 'netease';
+  let id = String(idValue || '').trim();
+  const prefixed = id.match(/^([a-z0-9_-]+):(.+)$/i);
+  if (prefixed) {
+    source = normalizeSourceId(prefixed[1]) || source;
+    id = prefixed[2].trim();
+  }
+  return { source, id };
+}
+
 export function normalizeLyricsSourceId(provider: unknown): string {
   return typeof provider === 'string' ? normalizeSourceId(provider.replace(/^local-/i, '')) : '';
 }

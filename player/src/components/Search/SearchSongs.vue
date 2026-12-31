@@ -4,13 +4,13 @@ import MobileSearchError from '@/components/Search/MobileSearchError.vue'
 import { cloudSearch } from '@/api'
 import {
   fetchSmartSearch,
+  mapSonicTrackToRecommendSong,
   type RecommendSongItem,
   type SmartSuggestionItem,
 } from '@/api/recommend'
 import { useAudio } from '@/composables/useAudio'
 import { useRecommendStore } from '@/stores/modules/recommend'
-import { transformSearchSongs, normalizeDurationMs, type SongData } from '@/utils/transformers'
-import { formatCoverUrl } from '@/utils/imageUrl'
+import { transformSearchSongs, type SongData } from '@/utils/transformers'
 import { checkSearchPayload, classifySearchError, hasSearchTimeout, type SearchErrorKind } from '@/utils/searchErrors'
 
 interface Props {
@@ -176,32 +176,7 @@ const fetchSongs = async (nocache = false) => {
       checkSearchPayload(sonicRes)
       const tracks = Array.isArray(sonicRes?.data?.tracks) ? sonicRes.data.tracks : []
       if (tracks.length > 0) {
-        state.results = tracks.map((t: any) => ({
-          id: t.platformId || t.id,
-          name: t.title || t.name,
-          artist: t.artist,
-          // 保留真实歌手 ID；缺失时留空，由列表降级为纯文本展示
-          artistId: t.artistId ?? undefined,
-          artists: t.artistId ? [{ id: t.artistId, name: t.artist || '' }] : undefined,
-          album: t.album || '',
-          albumId: 0,
-          cover: formatCoverUrl(t.cover || t.coverUrl || t.artistPic || '', { size: 300, artist: t.artist }),
-          duration: normalizeDurationMs(t.duration),
-          dt: normalizeDurationMs(t.duration),
-          url: t.streamUrl || `/api/music/stream?id=${encodeURIComponent(t.platformId || t.id)}&title=${encodeURIComponent(t.title || '')}&artist=${encodeURIComponent(t.artist || '')}`,
-          sha: t.sha || '',
-          qualityBadge: t.qualityBadge || undefined,
-          qualities: t.qualities || [],
-          sources: t.sources || [],
-          streamType: t.streamType || (t.platform === 'netease' && t.isVip ? 'trial' : undefined),
-          trialDuration: t.trialDuration,
-          resolvedSource: t.resolvedSource,
-          resolvedId: t.resolvedId,
-          resolvedPlatformId: t.resolvedPlatformId,
-          resolvedTitle: t.resolvedTitle,
-          resolvedArtist: t.resolvedArtist,
-          liked: false,
-        }))
+        state.results = tracks.map(mapSonicTrackToRecommendSong)
         state.fallbackTracks = []
         state.fallbackUsed = false
         emit('loaded', state.results.length)

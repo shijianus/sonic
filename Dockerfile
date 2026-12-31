@@ -9,6 +9,8 @@
 # The frontend stage is partial; its supplied release metadata is not a hash check.
 
 FROM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS frontend
+COPY .nvmrc /tmp/.nvmrc
+RUN node --version && node -e "require('node:assert/strict').equal(process.versions.node, require('node:fs').readFileSync('/tmp/.nvmrc','utf8').trim())"
 ARG PNPM_VERSION=10.34.5
 ARG SONIC_RELEASE_COMMIT=unknown
 ARG SONIC_BUILD_TIME=
@@ -16,7 +18,7 @@ ARG SONIC_RELEASE_ID=
 ARG SONIC_SOURCE_DIGEST=
 ARG SONIC_RELEASE_DIRTY=
 WORKDIR /app/player
-RUN npm install -g pnpm@${PNPM_VERSION} && pnpm --version
+RUN npm install -g pnpm@${PNPM_VERSION} && pnpm --version && test "$(pnpm --version)" = '10.34.5'
 COPY player/package.json player/pnpm-lock.yaml player/pnpm-workspace.yaml player/.npmrc ./
 RUN pnpm install --frozen-lockfile
 COPY player ./

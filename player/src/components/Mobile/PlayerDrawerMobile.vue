@@ -30,7 +30,7 @@ const toastStore = useToastStore()
 // ═══ 当前歌曲操作(喜欢 / 下载 / 加入歌单,移动端同样提供下载入口)═══
 const isAddToPlaylistOpen = ref(false)
 const isCurrentLiked = computed(() =>
-  currentSong.value ? libraryStore.isSongLiked(currentSong.value.id) : false
+  currentSong.value ? libraryStore.isSongLiked(currentSong.value) : false
 )
 
 const toggleLikeCurrent = () => {

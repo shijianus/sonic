@@ -487,13 +487,8 @@ export const useRecommendStore = defineStore('recommend', {
 
       const audioStore = useAudioStore()
       const seedPlayable: Song = {
-        id: seedSong.id,
-        name: seedSong.name,
-        artist: seedSong.artist,
-        album: seedSong.album || '',
-        cover: seedSong.cover || '',
+        ...seedSong,
         duration: seedSong.duration || 0,
-        url: seedSong.url,
       }
       const radioQueue: Song[] = [seedPlayable, ...res.tracks]
       audioStore.setPlaylist(radioQueue, 0)

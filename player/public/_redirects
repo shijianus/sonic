@@ -1,1 +1,2 @@
-/* /index.html 200
+# Pages already falls back to index.html for SPA routes without a top-level 404.html.
+# A catch-all rewrite to /index.html also matches itself and is rejected by Pages.

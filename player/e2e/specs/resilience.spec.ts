@@ -1,5 +1,4 @@
-import { test, expect, getAudio, expectPlaying, expectPaused } from '../fixtures'
-import type { Page } from '@playwright/test'
+import { test, expect, getAudio, expectPlaying, expectPaused, holdTrackStream } from '../fixtures'
 
 test.describe('cover flight with default motion', () => {
   test.use({ reducedMotion: 'no-preference' })
@@ -44,32 +43,6 @@ test.describe('cover flight with default motion', () => {
   })
 })
 
-async function holdOldTrackUrl(page: Page) {
-  const matches = (url: URL) => url.pathname === '/api/song/url/v1' && url.searchParams.get('id') === '9001'
-  let markRequested!: () => void
-  const requested = new Promise<void>(resolve => { markRequested = resolve })
-  let unblock!: () => void
-  const held = new Promise<void>(resolve => { unblock = resolve })
-  await page.route(matches, async route => {
-    markRequested()
-    await held
-    await route.fulfill({ json: { data: [{ url: '/api/music/stream?id=9001' }] } })
-  })
-  return {
-    requested,
-    unblock,
-    async deliver() {
-      const oldResponse = page.waitForResponse(response => matches(new URL(response.url())))
-      unblock()
-      expect(await (await oldResponse).finished()).toBeNull()
-      // Give the browser a rendering turn to apply the delivered URL before inspecting media state.
-      await page.evaluate(() => new Promise<void>(resolve => {
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-      }))
-    },
-  }
-}
-
 /**
  * 异常与降级 E2E（SONIC-P1-02）。
  * Mock 明确覆盖：403、404、429、503、连接中断、挂起超时、异常 JSON、空结果。
@@ -77,11 +50,11 @@ async function holdOldTrackUrl(page: Page) {
  */
 test.describe('异常与降级', () => {
   test('取流中暂停：迟到的 URL 不得在用户暂停后自动起播', async ({ page }) => {
-    const old = await holdOldTrackUrl(page)
+    const old = await holdTrackStream(page, '9001')
     try {
       await page.goto('/#/playlist/123')
       await page.getByTestId('song-row-9001').getByRole('heading').click()
-      await old.requested
+      await old.waitForRequest()
       const title = page.getByTestId('now-playing-title')
       const toggle = page.getByTestId('player-toggle')
       await expect(title).toHaveText('Test Song One')
@@ -95,16 +68,16 @@ test.describe('异常与降级', () => {
       expect(audio?.currentTime ?? 0).toBeLessThan(0.5)
       await expect(title).toHaveText('Test Song One')
     } finally {
-      old.unblock()
+      old.release()
     }
   })
 
   test('快速切歌：旧歌慢响应晚到不覆盖新歌状态', async ({ page }) => {
-    const old = await holdOldTrackUrl(page)
+    const old = await holdTrackStream(page, '9001')
     try {
       await page.goto('/#/playlist/123')
       await page.getByTestId('song-row-9001').getByRole('heading').click()
-      await old.requested
+      await old.waitForRequest()
       await page.getByTestId('song-row-9002').getByRole('heading').click()
 
       const title = page.getByTestId('now-playing-title')
@@ -119,7 +92,7 @@ test.describe('异常与降级', () => {
       expect(audio?.src).toContain('id=9002')
       expect(audio?.paused).toBe(false)
     } finally {
-      old.unblock()
+      old.release()
     }
   })
 

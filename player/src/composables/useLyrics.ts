@@ -280,7 +280,7 @@ const fetchLyrics = async (idOrSong?: string | number | any, force = false, song
     }
 
     const rawId = targetSong?.id ?? idOrSong
-    if (rawId === undefined || rawId === null || rawId === '') {
+    if (targetSong?.isLocal || rawId === undefined || rawId === null || rawId === '') {
       clearLyrics()
       return
     }

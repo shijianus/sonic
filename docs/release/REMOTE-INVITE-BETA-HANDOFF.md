@@ -84,8 +84,10 @@ npm run lint
 npm test
 npm run build
 npm run build:engine
+pnpm --dir player test
 pnpm --dir player exec playwright install --with-deps chromium
-pnpm --dir player exec playwright test
+E2E_CAPTURE_SCREENSHOTS=1 pnpm --dir player exec playwright test
+npm run test:playback:gateway
 ```
 
 Node/SQLite 邀请验收至少覆盖：

@@ -3,7 +3,7 @@
 <div align="center">
 
 [![Version](https://img.shields.io/badge/version-2.2.0-blue.svg?style=flat-square)](package.json)
-[![Node](https://img.shields.io/badge/node-%3E%3D22.13.0-brightgreen.svg?style=flat-square)](package.json)
+[![Node](https://img.shields.io/badge/node-22.22.2-brightgreen.svg?style=flat-square)](.nvmrc)
 [![Vue 3](https://img.shields.io/badge/Vue-3.x-4FC08D.svg?style=flat-square)](player/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6.svg?style=flat-square)](tsconfig.json)
 [![Cloudflare Pages](https://img.shields.io/badge/Cloudflare_Pages-Functions-orange.svg?style=flat-square)](https://pages.cloudflare.com/)
@@ -154,7 +154,7 @@ sonic/
 │  └─ lib/vendor/                  保留许可证的第三方 JPEG 解码器
 ├─ server/                         Node HTTP 适配、分发与 SQLite 存储
 ├─ scripts/、tests/                 构建、运维、评估与根级回归测试
-├─ .github/workflows/ci.yml         CI 测试、构建、容器与 Mock E2E
+├─ .github/workflows/ci.yml         CI 测试、构建、容器、Mock 和本机 Pages E2E
 ├─ docs/                           运维、合规、设计和历史发布资料
 ├─ Dockerfile、Dockerfile.ncm       引擎与侧车镜像
 └─ docker-compose.yml              Engine + ncm-api 编排
@@ -166,9 +166,9 @@ sonic/
 
 ## 环境要求与安装
 
-- Node.js **`>=22.13.0`**；CI 和容器采用 Node 22 系列。
+- Node.js **`22.22.2`**（`.nvmrc`，开发、CI 和镜像构建核对同一补丁版本）。其他满足 `engines` 的版本可做本地诊断，不替代固定环境验收。
 - 根目录使用 npm + `package-lock.json`；`player/` 使用 pnpm + `pnpm-lock.yaml`，两者独立安装。
-- pnpm `>=10`，CI/容器固定使用 `10.34.5`。
+- pnpm 固定使用 `10.34.5`。
 - Docker Compose 仅用于容器部署；Chromium/Chrome 用于浏览器 E2E。
 
 以下多行命令按 Bash / Git Bash 编写；PowerShell 使用自己的环境变量与续行语法。
@@ -178,6 +178,8 @@ sonic/
 git clone --branch rc/sonic-20261031 git@github.com:shijianus/sonic.git
 cd sonic
 
+nvm use # 或用本机版本管理工具选择 .nvmrc 指定的 Node
+node --version
 corepack enable
 corepack prepare pnpm@10.34.5 --activate
 npm ci
@@ -190,26 +192,30 @@ pnpm --dir player install --frozen-lockfile
 
 ## 本地开发
 
-### 前端界面开发
+### 本机播放
+
+在仓库根目录安装好两套依赖后，运行 `npm run dev`。等网关就绪后打开 [本机播放器](http://127.0.0.1:8788/)。这个命令把播放器构建到 `.wrangler/sonic-player`，由本机 Pages Functions 同时提供页面和 `/api`，不需要登录、部署或直接连接 Node Engine。前端源码修改后需重启，退出按 `Ctrl+C`。
+
+音源仍须经过网关的来源策略和上游授权。仅做离线播放回归时请使用下文的本地 WAV 测试，不要把测试音频当作真实歌曲的后备源。
+
+### 前端热更新
+
+需要前端热更新时，**替代**上面的命令，分两个终端在仓库根目录运行：
 
 ```bash
-pnpm --dir player dev
+npm run dev:gateway       # 终端一：本机 API 网关
+pnpm --dir player dev     # 终端二：打开 http://127.0.0.1:5089/
 ```
 
-Vite 默认端口为 `5089`，配置 `host: true`，会监听可用网络接口。仅需本机访问时可使用：
+Vite 默认监听 `127.0.0.1:5089`，将同源 `/api` 请求转发到本机 Sonic 网关 `127.0.0.1:8788`，保留 `/api` 路径、查询参数和音频 `Range`。启动前端不会自动启动网关。
 
-```bash
-pnpm --dir player dev --host 127.0.0.1
-```
-
-前端不是单独启动就具备全部音乐 API：
-
-- Axios 默认 `VITE_APP_BASE_API || '/api'`，但推荐、OAuth、部分搜索/歌词/媒体请求直接使用同源 `/api/...`。仅修改该环境变量不能重定向全部请求。
-- [`player/.env.example`](player/.env.example) 的 `http://localhost:3000` 是示例，不是宿主 Sonic Gateway 的默认地址；Compose 内部侧车 `ncm-api:3000` 也不对宿主公开。
-- `VITE_PROXY` 的现有 helper 会剥离匹配前缀。Sonic Gateway 自身保留 `/api` 路径，因此不能照搬面向上游的代理示例而不核对重写结果。
+- 使用其他本机网关端口时，在 `player/.env.local` 设置 `VITE_PROXY = [["/api","http://127.0.0.1:端口号"]]`，把端口号替换为实际数字后重启 Vite。若目标已以 `/api` 结尾，不会重复添加前缀。
+- 保持 `VITE_APP_BASE_API = '/api'`，让 Axios 和直接请求 `/api/...` 的搜索、歌词、音频使用同一网关。旧配置中的 `localhost:3000` 应改为 `/api`。Compose 内部侧车 `ncm-api:3000` 不提供 Sonic 网关接口。
+- 如能搜到歌曲却无法起播，检查浏览器中 `/api/music/stream` 的 GET 响应。正常应为音频，分段响应应为 `206` 并有 `Content-Range`。`200 text/html` 表示请求返回了网页，请检查网关地址和路径。
 - 浏览器连接 Engine 需要可信服务端代理注入 `X-Sonic-Engine-Key`。**禁止把 `SONIC_ENGINE_SECRET` 放入 `VITE_*`、浏览器存储或 bundle。**
 
-仓库尚无统一的安全本地前后端编排命令。无需真实音乐来源的界面回归可使用下文的 Mock E2E；它与真实网关联调是不同环境。
+- `400` 的 `details.code` 区分 `MISSING_TRACK`（缺少 `id` 和有效 `title`）与 `INVALID_STREAM_TARGET`（直连目标无效）。对应的 `stream.errors` 计数为 `400_missing_track`、`400_invalid_target`，不记录查询串。
+- 若音频请求返回 `401`，先检查访问状态以及是否误连内部 Engine；`403` 表示来源策略或上游拒绝；`404` 表示本次未找到可用音频；`429` 和 `5xx` 表示限流或服务异常，稍后重试。
 
 ### Node.js 本地引擎
 
@@ -300,6 +306,19 @@ npm test
 
 ### 浏览器 E2E
 
+播放专项回归（在仓库根目录运行）：
+
+```bash
+npm run test:playback           # 网关与播放器单元测试
+npm run test:playback:gateway   # 无头浏览器 + 本机 Pages Functions
+```
+
+第二条命令要求 `8788` 空闲且已安装 Playwright Chromium 或系统 Chrome（Windows 可自动选择）。它通过 `npm run dev` 启动页面和网关，测试结束后关闭服务，截图保存在 `.wrangler/e2e-playback/`。命令只启用项目自带的合成音源，不拦截音频响应；覆盖搜索、切歌、`206` 分段、越界 `416`、暂停、跳转、音质探测与续播。不要在带有真实服务配置的目录中运行本地夹具。
+
+这能验证本机启动与媒体链路，不能证明外部授权曲库的可播放率。真实环境证据和生产预检由发布负责人独立核验。
+
+完整 Mock E2E：
+
 ```bash
 pnpm --dir player build
 pnpm --dir player exec playwright install chromium
@@ -320,7 +339,7 @@ npm run sbom
 
 评估使用内存 SQLite 和合成用户场景，输出相关性、多样性、分布与延迟；不是线上效果或 SLA，也不是所有指标超限都会失败的门禁。`sbom` 写入 `reports/sbom/sonic-player.cdx.json`，主要覆盖 **player 生产依赖**，不代表完整供应链或许可证审查完成。
 
-CI 包含类型/lint、若干回归、前端测试、构建、依赖审计、SBOM、容器冒烟与 Mock E2E；不等于运行了每个 `scripts/` 文件、完整 Compose 拓扑或两套离线评估。以 [`ci.yml`](.github/workflows/ci.yml) 为准。
+CI 分别运行 `test:playback:root`（恢复、串流和配置）和 Player 全套，`test:playback` 中的 Player 子集不重复计数。另有类型/lint、构建、依赖审计、SBOM、容器冒烟，以及 Mock 和本机 Pages 网关两个独立浏览器作业；两者均须有桌面和移动端通过截图，零用例、失败、跳过或报告缺失都不能通过。以 [`ci.yml`](.github/workflows/ci.yml) 为准。
 
 ## 构建与部署
 
@@ -407,7 +426,7 @@ docker compose logs -f sonic-engine
 - 生产 readiness 还要求至少一个 `audio` 源实际启用；仅 Apple/catalog/lyrics 或生产禁用的 synthetic 不会被判定为可播放。
 - Apple/YouTube Music 歌词适配器目前是保留骨架，不能通过配置凭据就视为已完成来源。
 
-不要将模板中的 `203.0.113.10` 当成真实出口 IP。账号 Cookie 只应配置在服务端，并遵守所属账号权限与上游条款。
+`SONIC_REAL_IP` 默认留空。若沿用旧模板，请移除占位地址 `203.0.113.10`。只有上游明确要求时才填写自己的实际出口 IP。账号 Cookie 只应配置在服务端，并遵守所属账号权限与上游条款。
 
 ## API 快速参考
 
@@ -589,7 +608,7 @@ Node 存储包含 canonical tracks、FTS5 索引、行为事件、搜索聚合�
 ### 随后处理：契约、运维与体验
 
 - 为 Pages 路由与 Node dispatcher 建立自动对照，补齐 `radar-album`；同步修订 [`API.md`](API.md) 的 URL key、歌词参数、错误码和带宽描述。
-- 提供保留 `/api` 前缀、服务端注入密钥的统一本地开发入口；统一 Axios 与直接 fetch 的基址、认证和错误处理。
+- 保持 Axios 与直接 fetch 的基址一致；连接独立 Engine 时只在可信服务端注入密钥。
 - 将混合 Feed 派生实体明确标为 derived/placeholder，验证真实 provider ID 与可播放性后再接 UI；补 Playlist 惩罚、撤销反馈及传播系数 `0` 的处理。
 - 建立 SQLite 版本迁移与跨重启实体测试；CI 保存评估数据/硬件条件，增加真实 HTTP 认证、实体持久化、Compose 和路由契约验证。
 - 统一请求取消/过期响应保护，修复歌单分享、失败重试与完整加载判断；治理 WebGL/Canvas 监听器、Blob URL 和高 DPI 绘制生命周期。

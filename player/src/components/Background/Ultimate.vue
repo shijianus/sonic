@@ -96,6 +96,17 @@ const cssVars = computed(() => {
   --blending: hard-light;
 }
 
+/* 静态渐变不需要反复合成全屏 SVG 模糊层。 */
+@media (prefers-reduced-motion: reduce) {
+  .gradient-bg .gradients-container {
+    filter: none;
+  }
+}
+
+html.perf-mode .gradient-bg .gradients-container {
+  display: none;
+}
+
 @keyframes moveInCircle {
   0% {
     transform: rotate(0deg);

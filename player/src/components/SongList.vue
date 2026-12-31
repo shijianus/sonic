@@ -2,6 +2,7 @@
 import { useAudio } from '@/composables/useAudio'
 import { useSharedElement } from '@/composables/useSharedElement'
 import type { Song } from '@/stores/interface'
+import { samePlaybackSong, songPlaybackKey } from '@/utils/audioUtils'
 import { formatDurationOrDash } from '@/utils/time'
 import { RouterLink, useRouter } from 'vue-router'
 import LazyImage from '@/components/Ui/LazyImage.vue'
@@ -68,11 +69,7 @@ const playSongWithAnimation = (song: Song, index: number, event?: MouseEvent) =>
   }
 }
 
-const isCurrent = (s: Song) => {
-  const cur = currentSong.value
-  if (!cur) return false
-  return String(s.id ?? '') === String(cur.id ?? '')
-}
+const isCurrent = (song: Song) => samePlaybackSong(song, currentSong.value)
 
 // 整行单击即播放；行内链接/按钮保留各自行为
 const handleRowActivate = (song: Song, index: number, event: MouseEvent) => {
@@ -93,7 +90,7 @@ const openMV = (song: Song, index: number) => {
 const downloadStore = useDownloadStore()
 const libraryStore = useLibraryStore()
 
-const isLiked = (song: Song) => libraryStore.isSongLiked(song.id)
+const isLiked = (song: Song) => libraryStore.isSongLiked(song)
 
 const toggleLike = (song: Song) => {
   libraryStore.toggleLikeSong(song)
@@ -322,7 +319,7 @@ const getQualityBadgeInfo = (song: Song) => {
       >
         <div
           v-for="(song, index) in songs"
-          :key="song.id || index"
+          :key="songPlaybackKey(song)"
           :data-testid="`song-row-${song.id ?? index}`"
           class="song-item group relative flex cursor-pointer items-center rounded-xl p-2 border transition-colors duration-150 overflow-hidden"
           :class="[

@@ -69,18 +69,26 @@ describe('release follow-up playback source pairing', () => {
   ])('does not rotate an unmapped provider ID on retry ($id)', async target => {
     const { store } = ready(target)
     const expected = songPlaybackSource(target)!
-    for (let attempt = 0; attempt < 3; attempt++) {
-      await store._fetchAndApplyUrl(target, true, true)
-      const query = asUrl(target.url!).searchParams
-      expect(query.get('source')).toBe(expected.platform)
-      expect(query.get('id')).toBe(expected.platformId)
-      expect(query.get('nocache')).toBe('1')
-      expect(query.has('retry')).toBe(false)
-      expect(query.has('ts')).toBe(false)
-      expect(target.id).toBe(attempt === -1 ? '' : target.id)
-    }
+    await store._fetchAndApplyUrl(target, true, true)
+    const query = asUrl(target.url!).searchParams
+    expect(query.get('source')).toBe(expected.platform)
+    expect(query.get('id')).toBe(expected.platformId)
+    expect(query.get('nocache')).toBe('1')
+    expect(query.get('quality')).toBe('128')
+    expect(query.has('retry')).toBe(false)
+    expect(query.has('ts')).toBe(false)
     await expect(store._fetchAndApplyUrl(target, true, true)).rejects.toThrow('retry limit')
     expect(songUrlV1Mock).not.toHaveBeenCalled()
+  })
+
+  it('keeps an explicit full-only policy on single-source retries without copying old tokens', async () => {
+    const target = song('qq:preview', { url: '/api/music/stream?id=preview&source=qq&allowTrial=0&token=expired' })
+    const { store } = ready(target)
+    await store._fetchAndApplyUrl(target, true, true)
+    const query = asUrl(target.url!).searchParams
+    expect(query.get('allowTrial')).toBe('0')
+    expect(query.get('quality')).toBe('128')
+    expect(query.has('token')).toBe(false)
   })
 
   it('rotates only verified source/ID pairs and keeps stable song identity', async () => {
@@ -173,18 +181,33 @@ describe('release follow-up playback source pairing', () => {
     const first = song('same-stable', { source: 'netease', platformId: '6001' })
     const copy = { ...first }
     const other = song('same-stable', { source: 'netease', platformId: '6002' })
-    const pending = deferred<any>()
-    songUrlV1Mock.mockReturnValue(pending.promise)
     const a = store._fetchAndApplyUrl(first)
     const b = store._fetchAndApplyUrl(copy)
-    expect(songUrlV1Mock).toHaveBeenCalledTimes(1)
     const c = store._fetchAndApplyUrl(other)
-    expect(songUrlV1Mock).toHaveBeenCalledTimes(2)
-    pending.resolve({ data: [] })
     await Promise.all([a, b, c])
-    expect(first.url).toBeUndefined()
-    expect(copy.url).toBeUndefined()
+    expect(songUrlV1Mock).not.toHaveBeenCalled()
+    expect(asUrl(first.url!).searchParams.get('id')).toBe('6001')
+    expect(asUrl(copy.url!).searchParams.get('id')).toBe('6001')
     expect(asUrl(other.url!).searchParams.get('id')).toBe('6002')
+  })
+
+  it('uses a matching explicit stream binding when the legacy row lacks provider metadata', async () => {
+    const target = song('legacy-mid', { url: '/api/music/stream?source=qq&id=legacy-mid' })
+    const { store, audio } = ready(target)
+    await store.playSong(target, 0)
+    expect(asUrl(audio.src).searchParams.get('source')).toBe('qq')
+    expect(songSourceCandidates({ ...target, url: '/api/music/stream?source=qq&id=wrong' })).toEqual([])
+    expect(songUrlV1Mock).not.toHaveBeenCalled()
+  })
+
+  it('does not rotate or refresh signed URLs when the browser blocks playback', async () => {
+    const target = song('qq:blocked', { url: '/api/music/stream?source=qq&id=blocked' })
+    const { store, audio } = ready(target)
+    vi.mocked(audio.play).mockRejectedValue(new DOMException('Requires user gesture', 'NotAllowedError'))
+    await store.playSong(target, 0)
+    expect(audio.play).toHaveBeenCalledOnce()
+    expect(store.audio.error).toBe(i18n.global.t('player.playbackError.blocked'))
+    expect(store.audio.isLoading).toBe(false)
   })
 
   it('bounds automatic failures and does not try another song/provider', async () => {
@@ -193,7 +216,7 @@ describe('release follow-up playback source pairing', () => {
     vi.mocked(audio.play).mockRejectedValue(new Error('source unavailable'))
     const report = vi.spyOn(store, '_reportPlaybackError').mockImplementation(() => {})
     await store.playSong(target, 0, true)
-    expect(audio.play).toHaveBeenCalledTimes(4)
+    expect(audio.play).toHaveBeenCalledTimes(2)
     expect(report).toHaveBeenCalledOnce()
     expect(asUrl(target.url!).searchParams.get('source')).toBe('qq')
     expect(asUrl(target.url!).searchParams.get('id')).toBe('bounded')

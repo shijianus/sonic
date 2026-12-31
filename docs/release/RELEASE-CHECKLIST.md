@@ -17,7 +17,7 @@
 - `release.json` 保持原 `schemaVersion: 1` 的六个身份字段不变。`release-files.json` 保存排序路径、字节数、逐文件 SHA-256、聚合摘要及六字段身份校验值。必须同时验证，不能只看传入的 `SONIC_SOURCE_DIGEST`。摘要覆盖精确文件字节，解压后不要做换行转换。
 - archive `.sha256` 需与独立受控渠道保存的值一致；包内清单/索引提供一致性检查，**不是签名/可信发布者证明**。不要仅信任与可疑压缩包一并替换的校验文件。
 
-### 从空目录重建（Node 22.13+，pnpm 10.34.5）
+### 从空目录重建（Node 22.22.2，pnpm 10.34.5）
 
 发布负责人先完成全部源文件编辑并冻结，再 `npm run build`、`npm run build:engine`、`node scripts/package-release.mjs`。源文件变化后必须重建；打包脚本拒绝覆盖同名 archive。以下步骤针对该包的空目录解压副本，不读取本机秘密、不发布服务：
 
@@ -25,10 +25,14 @@
 set -euo pipefail
 # 先用独立保存的 SHA-256 核验 archive，再解压到空目录并进入该目录。
 node scripts/release-inputs.mjs --verify release.json --index release-files.json
+node --version
+node -e "require('node:assert/strict').equal(process.versions.node, require('node:fs').readFileSync('.nvmrc','utf8').trim())"
 corepack enable
 corepack prepare pnpm@10.34.5 --activate
+pnpm --version
 npm ci
 pnpm --dir player install --frozen-lockfile
+node scripts/release-inputs.mjs --verify release.json --index release-files.json
 npm run typecheck
 npm run lint
 npm test
@@ -41,12 +45,24 @@ node scripts/release-inputs.mjs --verify release.json --index release-files.json
 
 依赖目录/标准 build 输出可在二次核验时存在，不属于源码摘要。索引模式拒绝额外未索引文件（包括 `.env`、根日志和远端运行结果）；将操作报告/私有配置写到解压目录外。正常 checkout 的核验用 `node scripts/release-inputs.mjs --verify dist/release.json`；它仍校验全量源码但不要求 archive 索引。
 
+### 播放回归（解包后，本机合成数据）
+
+`npm test` 和 CI 都运行 `test:playback:root`；Player 全套已含 `test:playback` 的播放器子集，不把专项另加到总数。在上面的二次索引核验后运行（需要已安装的 Chromium 或系统 Chrome）：
+
+```bash
+npm run test:playback:gateway -- --list
+E2E_CAPTURE_SCREENSHOTS=1 pnpm --dir player exec playwright test
+npm run test:playback:gateway
+```
+
+`release-files.json` 须含 `player/playwright.gateway.config.ts`、公共夹具和 `player/e2e/gateway/` 下的桌面、移动两份规格。Mock 与本机 Pages Functions 是独立作业，各自保留报告、实际计数、退出码和桌面/移动截图，禁止用 Mock 代替网关。将两套输出分别留存；网关联调会生成 `.wrangler/` 本机状态，不得将其带入源码包。
+
 ### Docker / Compose 上下文
 
 1. 在完整解压目录、任何 Docker build **之前**执行带 `--index` 的核验；staging 构建脚本必须先调用此 Node-only helper。后续根目录已有运行结果时，可用 `node scripts/write-release-manifest.mjs --digest` 重新算全量源摘要，但这不能替代首次严格解压核验。
 2. 从同一 `release.json` 取 `baseCommit` → `SONIC_RELEASE_COMMIT`、`sourceDigest` → `SONIC_SOURCE_DIGEST`、`releaseId` → `SONIC_RELEASE_ID`、`buildTime` → `SONIC_BUILD_TIME`、`dirty` → `SONIC_RELEASE_DIRTY`，全部传给 Docker build；参见 [回滚手册 §2](../RUNBOOK-ROLLBACK.md#2-部署前强制检查清单)。不得把新构建时间/旧 SHA 拼接成另一份身份。
 3. Docker 前端 stage 只有 `player` 和 manifest helpers。`--partial-docker-stage` 明确只复制传入身份并输出警告，不冒充全源码摘要对比；普通 writer（包括 `--digest`）始终重算并核对任何传入摘要。
-4. 两份 Dockerfile 使用已在 2026-11-02 staging 构建验证的同一 `node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914`。前端 frozen pnpm lock、引擎 `npm ci`。NCM 侧车从独立的 `ncm-sidecar/package-lock.json` 安装 `4.41.1` 与传递依赖。启用 `ncm` profile 时核对 Engine 报告的侧车健康状态并保留侧车镜像 digest。
+4. 两份 Dockerfile 保留已在 2026-11-02 staging 构建使用的同一 `node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914`。旧记录不证明补丁版本相符；构建须核对镜像内 Node 与 `.nvmrc`，不符即停止，由维护人提供已验证的匹配 digest，不能改用浮动标签。前端 frozen pnpm lock、引擎 `npm ci`。NCM 侧车从独立的 `ncm-sidecar/package-lock.json` 安装 `4.41.1` 与传递依赖。启用 `ncm` profile 时核对 Engine 报告的侧车健康状态并保留侧车镜像 digest。
 5. `docker-compose.yml` 的两个 build context 都是包根目录，两份 Dockerfile 必须存在。仅做结构验证可用 `docker compose --env-file /dev/null config --no-interpolate --no-env-resolution --quiet`，不读取 `.env`。真实 build/run 需运维在源码包之外保管并按部署方式提供配置/密钥；不要把配置回打入包。
 6. 构建后核对 OCI labels、前端 `release.json`、Engine health 的五个身份值。安装/编译通过不等于 UI、音频、真实上游或当前服务回滚通过；相应浏览器和运行环境证据单列。
 

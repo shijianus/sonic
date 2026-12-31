@@ -37,6 +37,28 @@ describe('library store', () => {
     expect(lib.isSongLiked('100')).toBe(false)
   })
 
+  it('同展示 ID 的不同录音独立收藏，刷新和取消保留另一录音', async () => {
+    let lib = useLibraryStore()
+    const a = { id: 999, name: 'A', sources: [{ platform: 'netease', platformId: '101' }] }
+    const b = { id: 999, name: 'B', sources: [{ platform: 'qq', platformId: '202' }] }
+    expect(lib.toggleLikeSong(a)).toBe(true)
+    expect(lib.toggleLikeSong(b)).toBe(true)
+    expect(new Set(lib.likedSongs.map(item => item.id)).size).toBe(2)
+    expect(lib.isSongLiked(a)).toBe(true)
+    expect(lib.isSongLiked(b)).toBe(true)
+    await nextTick()
+    lib.$dispose()
+    const pinia = createPinia().use(piniaPluginPersistedstate)
+    createApp({ render: () => null }).use(pinia)
+    setActivePinia(pinia)
+    lib = useLibraryStore()
+    expect(lib.toPlayableSongs().map(item => item.sources?.[0]?.platform).sort()).toEqual(['netease', 'qq'])
+    expect(lib.toggleLikeSong(b)).toBe(false)
+    expect(lib.isSongLiked(a)).toBe(true)
+    expect(lib.isSongLiked(b)).toBe(false)
+    expect(lib.likedSongs).toHaveLength(1)
+  })
+
   it('收藏歌单与关注歌手互不干扰', () => {
     const lib = useLibraryStore()
     lib.toggleCollectPlaylist({ id: 3778678, name: '华语', trackCount: 50 })

@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:e6905860-9bac-4bfb-8b5c-f4d7d9549f45",
+  "serialNumber": "urn:uuid:4cf8d402-f3e6-490f-8ac5-698a205a3b78",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-10-28T10:28:27.263Z",
+    "timestamp": "2026-12-31T11:05:35.713Z",
     "tools": [
       {
         "vendor": "Sonic",
@@ -15,7 +15,7 @@
     "component": {
       "type": "application",
       "name": "sonic-music-player",
-      "version": "2.1.0",
+      "version": "2.2.0",
       "licenses": [
         {
           "license": {
@@ -28,9 +28,9 @@
   "components": [
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40babel/helper-string-parser@7.29.11",
+      "bom-ref": "pkg:npm/%40babel/helper-string-parser@7.29.20",
       "name": "@babel/helper-string-parser",
-      "version": "7.29.11",
+      "version": "7.29.20",
       "licenses": [
         {
           "license": {
@@ -38,7 +38,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/%40babel/helper-string-parser@7.29.11",
+      "purl": "pkg:npm/%40babel/helper-string-parser@7.29.20",
       "externalReferences": [
         {
           "type": "website",
@@ -48,9 +48,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40babel/helper-validator-identifier@7.29.7",
+      "bom-ref": "pkg:npm/%40babel/helper-validator-identifier@7.29.20",
       "name": "@babel/helper-validator-identifier",
-      "version": "7.29.7",
+      "version": "7.29.20",
       "licenses": [
         {
           "license": {
@@ -58,7 +58,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/%40babel/helper-validator-identifier@7.29.7",
+      "purl": "pkg:npm/%40babel/helper-validator-identifier@7.29.20",
       "externalReferences": [
         {
           "type": "website",
@@ -68,9 +68,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40babel/parser@7.29.11",
+      "bom-ref": "pkg:npm/%40babel/parser@7.29.21",
       "name": "@babel/parser",
-      "version": "7.29.11",
+      "version": "7.29.21",
       "licenses": [
         {
           "license": {
@@ -78,7 +78,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/%40babel/parser@7.29.11",
+      "purl": "pkg:npm/%40babel/parser@7.29.21",
       "externalReferences": [
         {
           "type": "website",
@@ -88,9 +88,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40babel/types@7.29.11",
+      "bom-ref": "pkg:npm/%40babel/types@7.29.20",
       "name": "@babel/types",
-      "version": "7.29.11",
+      "version": "7.29.20",
       "licenses": [
         {
           "license": {
@@ -98,7 +98,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/%40babel/types@7.29.11",
+      "purl": "pkg:npm/%40babel/types@7.29.20",
       "externalReferences": [
         {
           "type": "website",
@@ -108,9 +108,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40borewit/text-codec@0.2.2",
+      "bom-ref": "pkg:npm/%40borewit/text-codec@0.2.3",
       "name": "@borewit/text-codec",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "licenses": [
         {
           "license": {
@@ -118,7 +118,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/%40borewit/text-codec@0.2.2",
+      "purl": "pkg:npm/%40borewit/text-codec@0.2.3",
       "externalReferences": [
         {
           "type": "website",
@@ -128,9 +128,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40intlify/core-base@11.4.16",
-      "name": "@intlify/core-base",
-      "version": "11.4.16",
+      "bom-ref": "pkg:npm/%40borewit/text-codec@1.0.0",
+      "name": "@borewit/text-codec",
+      "version": "1.0.0",
       "licenses": [
         {
           "license": {
@@ -138,7 +138,27 @@
           }
         }
       ],
-      "purl": "pkg:npm/%40intlify/core-base@11.4.16",
+      "purl": "pkg:npm/%40borewit/text-codec@1.0.0",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/Borewit/text-codec#readme"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40intlify/core-base@11.7.3",
+      "name": "@intlify/core-base",
+      "version": "11.7.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/%40intlify/core-base@11.7.3",
       "externalReferences": [
         {
           "type": "website",
@@ -148,9 +168,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40intlify/devtools-types@11.4.16",
+      "bom-ref": "pkg:npm/%40intlify/devtools-types@11.7.3",
       "name": "@intlify/devtools-types",
-      "version": "11.4.16",
+      "version": "11.7.3",
       "licenses": [
         {
           "license": {
@@ -158,7 +178,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/%40intlify/devtools-types@11.4.16",
+      "purl": "pkg:npm/%40intlify/devtools-types@11.7.3",
       "externalReferences": [
         {
           "type": "website",
@@ -168,9 +188,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40intlify/message-compiler@11.4.16",
+      "bom-ref": "pkg:npm/%40intlify/message-compiler@11.7.3",
       "name": "@intlify/message-compiler",
-      "version": "11.4.16",
+      "version": "11.7.3",
       "licenses": [
         {
           "license": {
@@ -178,7 +198,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/%40intlify/message-compiler@11.4.16",
+      "purl": "pkg:npm/%40intlify/message-compiler@11.7.3",
       "externalReferences": [
         {
           "type": "website",
@@ -188,9 +208,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40intlify/shared@11.4.16",
+      "bom-ref": "pkg:npm/%40intlify/shared@11.7.3",
       "name": "@intlify/shared",
-      "version": "11.4.16",
+      "version": "11.7.3",
       "licenses": [
         {
           "license": {
@@ -198,7 +218,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/%40intlify/shared@11.4.16",
+      "purl": "pkg:npm/%40intlify/shared@11.7.3",
       "externalReferences": [
         {
           "type": "website",
@@ -268,6 +288,26 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:npm/%40tokenizer/token@1.0.0",
+      "name": "@tokenizer/token",
+      "version": "1.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/%40tokenizer/token@1.0.0",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/Borewit/tokenizer-token#readme"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/%40types/web-bluetooth@0.0.21",
       "name": "@types/web-bluetooth",
       "version": "0.0.21",
@@ -288,9 +328,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40vue/compiler-core@3.5.44",
+      "bom-ref": "pkg:npm/%40vue/compiler-core@3.5.48",
       "name": "@vue/compiler-core",
-      "version": "3.5.44",
+      "version": "3.5.48",
       "licenses": [
         {
           "license": {
@@ -298,7 +338,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/%40vue/compiler-core@3.5.44",
+      "purl": "pkg:npm/%40vue/compiler-core@3.5.48",
       "externalReferences": [
         {
           "type": "website",
@@ -308,9 +348,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40vue/compiler-dom@3.5.44",
+      "bom-ref": "pkg:npm/%40vue/compiler-dom@3.5.48",
       "name": "@vue/compiler-dom",
-      "version": "3.5.44",
+      "version": "3.5.48",
       "licenses": [
         {
           "license": {
@@ -318,7 +358,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/%40vue/compiler-dom@3.5.44",
+      "purl": "pkg:npm/%40vue/compiler-dom@3.5.48",
       "externalReferences": [
         {
           "type": "website",
@@ -328,9 +368,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40vue/compiler-sfc@3.5.44",
+      "bom-ref": "pkg:npm/%40vue/compiler-sfc@3.5.48",
       "name": "@vue/compiler-sfc",
-      "version": "3.5.44",
+      "version": "3.5.48",
       "licenses": [
         {
           "license": {
@@ -338,7 +378,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/%40vue/compiler-sfc@3.5.44",
+      "purl": "pkg:npm/%40vue/compiler-sfc@3.5.48",
       "externalReferences": [
         {
           "type": "website",
@@ -348,9 +388,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40vue/compiler-ssr@3.5.44",
+      "bom-ref": "pkg:npm/%40vue/compiler-ssr@3.5.48",
       "name": "@vue/compiler-ssr",
-      "version": "3.5.44",
+      "version": "3.5.48",
       "licenses": [
         {
           "license": {
@@ -358,7 +398,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/%40vue/compiler-ssr@3.5.44",
+      "purl": "pkg:npm/%40vue/compiler-ssr@3.5.48",
       "externalReferences": [
         {
           "type": "website",
@@ -448,9 +488,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40vue/reactivity@3.5.44",
+      "bom-ref": "pkg:npm/%40vue/reactivity@3.5.48",
       "name": "@vue/reactivity",
-      "version": "3.5.44",
+      "version": "3.5.48",
       "licenses": [
         {
           "license": {
@@ -458,7 +498,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/%40vue/reactivity@3.5.44",
+      "purl": "pkg:npm/%40vue/reactivity@3.5.48",
       "externalReferences": [
         {
           "type": "website",
@@ -468,9 +508,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40vue/runtime-core@3.5.44",
+      "bom-ref": "pkg:npm/%40vue/runtime-core@3.5.48",
       "name": "@vue/runtime-core",
-      "version": "3.5.44",
+      "version": "3.5.48",
       "licenses": [
         {
           "license": {
@@ -478,7 +518,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/%40vue/runtime-core@3.5.44",
+      "purl": "pkg:npm/%40vue/runtime-core@3.5.48",
       "externalReferences": [
         {
           "type": "website",
@@ -488,9 +528,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40vue/runtime-dom@3.5.44",
+      "bom-ref": "pkg:npm/%40vue/runtime-dom@3.5.48",
       "name": "@vue/runtime-dom",
-      "version": "3.5.44",
+      "version": "3.5.48",
       "licenses": [
         {
           "license": {
@@ -498,7 +538,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/%40vue/runtime-dom@3.5.44",
+      "purl": "pkg:npm/%40vue/runtime-dom@3.5.48",
       "externalReferences": [
         {
           "type": "website",
@@ -508,9 +548,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40vue/server-renderer@3.5.44",
+      "bom-ref": "pkg:npm/%40vue/server-renderer@3.5.48",
       "name": "@vue/server-renderer",
-      "version": "3.5.44",
+      "version": "3.5.48",
       "licenses": [
         {
           "license": {
@@ -518,7 +558,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/%40vue/server-renderer@3.5.44",
+      "purl": "pkg:npm/%40vue/server-renderer@3.5.48",
       "externalReferences": [
         {
           "type": "website",
@@ -528,9 +568,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40vue/shared@3.5.44",
+      "bom-ref": "pkg:npm/%40vue/shared@3.5.48",
       "name": "@vue/shared",
-      "version": "3.5.44",
+      "version": "3.5.48",
       "licenses": [
         {
           "license": {
@@ -538,7 +578,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/%40vue/shared@3.5.44",
+      "purl": "pkg:npm/%40vue/shared@3.5.48",
       "externalReferences": [
         {
           "type": "website",
@@ -668,6 +708,46 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:npm/async-function@1.0.0",
+      "name": "async-function",
+      "version": "1.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/async-function@1.0.0",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/ljharb/async-function#readme"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/async-generator-function@1.0.0",
+      "name": "async-generator-function",
+      "version": "1.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/async-generator-function@1.0.0",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/ljharb/async-generator-function#readme"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/asynckit@0.4.0",
       "name": "asynckit",
       "version": "0.4.0",
@@ -688,9 +768,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/axios@1.20.0",
+      "bom-ref": "pkg:npm/axios@1.23.0",
       "name": "axios",
-      "version": "1.20.0",
+      "version": "1.23.0",
       "licenses": [
         {
           "license": {
@@ -698,7 +778,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/axios@1.20.0",
+      "purl": "pkg:npm/axios@1.23.0",
       "externalReferences": [
         {
           "type": "website",
@@ -808,9 +888,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/csstype@3.2.3",
+      "bom-ref": "pkg:npm/csstype@3.2.4",
       "name": "csstype",
-      "version": "3.2.3",
+      "version": "3.2.4",
       "licenses": [
         {
           "license": {
@@ -818,7 +898,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/csstype@3.2.3",
+      "purl": "pkg:npm/csstype@3.2.4",
       "externalReferences": [
         {
           "type": "website",
@@ -1048,9 +1128,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/follow-redirects@1.16.2",
+      "bom-ref": "pkg:npm/follow-redirects@1.16.3",
       "name": "follow-redirects",
-      "version": "1.16.2",
+      "version": "1.16.3",
       "licenses": [
         {
           "license": {
@@ -1058,7 +1138,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/follow-redirects@1.16.2",
+      "purl": "pkg:npm/follow-redirects@1.16.3",
       "externalReferences": [
         {
           "type": "website",
@@ -1068,9 +1148,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/form-data@4.0.6",
+      "bom-ref": "pkg:npm/form-data@4.0.7",
       "name": "form-data",
-      "version": "4.0.6",
+      "version": "4.0.7",
       "licenses": [
         {
           "license": {
@@ -1078,7 +1158,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/form-data@4.0.6",
+      "purl": "pkg:npm/form-data@4.0.7",
       "externalReferences": [
         {
           "type": "website",
@@ -1108,9 +1188,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/get-intrinsic@1.3.0",
-      "name": "get-intrinsic",
-      "version": "1.3.0",
+      "bom-ref": "pkg:npm/generator-function@2.0.1",
+      "name": "generator-function",
+      "version": "2.0.1",
       "licenses": [
         {
           "license": {
@@ -1118,7 +1198,27 @@
           }
         }
       ],
-      "purl": "pkg:npm/get-intrinsic@1.3.0",
+      "purl": "pkg:npm/generator-function@2.0.1",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/TimothyGu/generator-function#readme"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/get-intrinsic@1.3.2",
+      "name": "get-intrinsic",
+      "version": "1.3.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/get-intrinsic@1.3.2",
       "externalReferences": [
         {
           "type": "website",
@@ -1168,9 +1268,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/gsap@3.15.0",
+      "bom-ref": "pkg:npm/gsap@3.15.1",
       "name": "gsap",
-      "version": "3.15.0",
+      "version": "3.15.1",
       "licenses": [
         {
           "license": {
@@ -1178,7 +1278,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/gsap@3.15.0",
+      "purl": "pkg:npm/gsap@3.15.1",
       "externalReferences": [
         {
           "type": "website",
@@ -1248,9 +1348,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/hls.js@1.7.3",
+      "bom-ref": "pkg:npm/hls.js@1.7.5",
       "name": "hls.js",
-      "version": "1.7.3",
+      "version": "1.7.5",
       "licenses": [
         {
           "license": {
@@ -1258,7 +1358,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/hls.js@1.7.3",
+      "purl": "pkg:npm/hls.js@1.7.5",
       "externalReferences": [
         {
           "type": "website",
@@ -1288,9 +1388,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/https-proxy-agent@5.0.1",
+      "bom-ref": "pkg:npm/https-proxy-agent@5.0.2",
       "name": "https-proxy-agent",
-      "version": "5.0.1",
+      "version": "5.0.2",
       "licenses": [
         {
           "license": {
@@ -1298,11 +1398,11 @@
           }
         }
       ],
-      "purl": "pkg:npm/https-proxy-agent@5.0.1",
+      "purl": "pkg:npm/https-proxy-agent@5.0.2",
       "externalReferences": [
         {
           "type": "website",
-          "url": "https://github.com/TooTallNate/node-https-proxy-agent#readme"
+          "url": "https://github.com/TooTallNate/proxy-agents#readme"
         }
       ]
     },
@@ -1688,9 +1788,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/postcss@8.5.31",
+      "bom-ref": "pkg:npm/postcss@8.5.35",
       "name": "postcss",
-      "version": "8.5.31",
+      "version": "8.5.35",
       "licenses": [
         {
           "license": {
@@ -1698,31 +1798,11 @@
           }
         }
       ],
-      "purl": "pkg:npm/postcss@8.5.31",
+      "purl": "pkg:npm/postcss@8.5.35",
       "externalReferences": [
         {
           "type": "website",
           "url": "https://postcss.org/"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/proxy-from-env@2.1.0",
-      "name": "proxy-from-env",
-      "version": "2.1.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "purl": "pkg:npm/proxy-from-env@2.1.0",
-      "externalReferences": [
-        {
-          "type": "website",
-          "url": "https://github.com/Rob--W/proxy-from-env#readme"
         }
       ]
     },
@@ -1748,9 +1828,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/source-map-js@1.2.2",
+      "bom-ref": "pkg:npm/source-map-js@1.3.0",
       "name": "source-map-js",
-      "version": "1.2.2",
+      "version": "1.3.0",
       "licenses": [
         {
           "license": {
@@ -1758,7 +1838,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/source-map-js@1.2.2",
+      "purl": "pkg:npm/source-map-js@1.3.0",
       "externalReferences": [
         {
           "type": "website",
@@ -1788,9 +1868,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/strtok3@10.6.3",
+      "bom-ref": "pkg:npm/strtok3@10.11.0",
       "name": "strtok3",
-      "version": "10.6.3",
+      "version": "10.11.0",
       "licenses": [
         {
           "license": {
@@ -1798,7 +1878,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/strtok3@10.6.3",
+      "purl": "pkg:npm/strtok3@10.11.0",
       "externalReferences": [
         {
           "type": "website",
@@ -1808,9 +1888,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/superjson@2.2.6",
+      "bom-ref": "pkg:npm/superjson@2.2.7",
       "name": "superjson",
-      "version": "2.2.6",
+      "version": "2.2.7",
       "licenses": [
         {
           "license": {
@@ -1818,7 +1898,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/superjson@2.2.6",
+      "purl": "pkg:npm/superjson@2.2.7",
       "externalReferences": [
         {
           "type": "website",
@@ -1868,9 +1948,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/token-types@6.1.2",
+      "bom-ref": "pkg:npm/token-types@6.2.2",
       "name": "token-types",
-      "version": "6.1.2",
+      "version": "6.2.2",
       "licenses": [
         {
           "license": {
@@ -1878,7 +1958,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/token-types@6.1.2",
+      "purl": "pkg:npm/token-types@6.2.2",
       "externalReferences": [
         {
           "type": "website",
@@ -1928,9 +2008,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/vue@3.5.44",
+      "bom-ref": "pkg:npm/vue@3.5.48",
       "name": "vue",
-      "version": "3.5.44",
+      "version": "3.5.48",
       "licenses": [
         {
           "license": {
@@ -1938,7 +2018,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/vue@3.5.44",
+      "purl": "pkg:npm/vue@3.5.48",
       "externalReferences": [
         {
           "type": "website",
@@ -1948,9 +2028,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/vue-i18n@11.4.16",
+      "bom-ref": "pkg:npm/vue-i18n@11.7.3",
       "name": "vue-i18n",
-      "version": "11.4.16",
+      "version": "11.7.3",
       "licenses": [
         {
           "license": {
@@ -1958,7 +2038,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/vue-i18n@11.4.16",
+      "purl": "pkg:npm/vue-i18n@11.7.3",
       "externalReferences": [
         {
           "type": "website",
@@ -1968,9 +2048,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/vue-router@4.6.4",
+      "bom-ref": "pkg:npm/vue-router@4.6.5",
       "name": "vue-router",
-      "version": "4.6.4",
+      "version": "4.6.5",
       "licenses": [
         {
           "license": {
@@ -1978,7 +2058,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/vue-router@4.6.4",
+      "purl": "pkg:npm/vue-router@4.6.5",
       "externalReferences": [
         {
           "type": "website",

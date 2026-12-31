@@ -8,8 +8,8 @@ import { usePlayActions } from '@/composables/usePlayActions'
 import {
   transformAlbumDetail,
   transformSearchSongs,
+  transformSong,
   extractArray,
-  normalizeDurationMs,
   type SongData,
   type AlbumData,
 } from '@/utils/transformers'
@@ -40,19 +40,10 @@ const load = async () => {
     const songs = extractArray(res as Record<string, unknown>, 'songs', 'data.songs')
 
     state.info = album
-    state.songs = songs.map((s: any) => ({
-      id: s?.id || 0,
-      name: s?.name || '',
-      artist: Array.isArray(s?.ar)
-        ? s.ar.map((a: any) => a.name).join(' / ')
-        : Array.isArray(s?.artists)
-          ? s.artists.map((a: any) => a.name).join(' / ')
-          : album?.artist || '',
-      album: s?.al?.name || s?.album?.name || album?.name || '',
-      albumId: s?.al?.id ?? s?.album?.id ?? album?.id,
-      duration: normalizeDurationMs(s?.dt ?? s?.duration ?? 0),
-      cover: s?.al?.picUrl || s?.album?.picUrl || album?.picUrl || '',
-      liked: false,
+    state.songs = songs.map((s: any) => transformSong({
+      ...s,
+      al: s?.al || (album ? { id: album.id, name: album.name, picUrl: album.picUrl } : undefined),
+      durationMs: s?.durationMs,
     }))
 
     // 容错搜索补齐：若专辑曲目为空但存在专辑名称，尝试搜索补齐歌曲列表

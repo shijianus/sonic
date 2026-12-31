@@ -10,6 +10,20 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: T]
 }>()
+
+const optionsRef = ref<HTMLElement | null>(null)
+watch(() => props.modelValue, async () => {
+  await nextTick()
+  const container = optionsRef.value
+  const selected = container?.querySelector<HTMLElement>('[aria-pressed="true"]')
+  if (!container || !selected || !props.scroll) return
+  const parent = container.getBoundingClientRect()
+  const child = selected.getBoundingClientRect()
+  if (child.left < parent.left) container.scrollLeft -= parent.left - child.left
+  else if (child.right > parent.right) container.scrollLeft += child.right - parent.right
+  if (child.top < parent.top) container.scrollTop -= parent.top - child.top
+  else if (child.bottom > parent.bottom) container.scrollTop += child.bottom - parent.bottom
+})
 </script>
 
 <template>
@@ -20,6 +34,7 @@ const emit = defineEmits<{
       {{ label }}
     </span>
     <div
+      ref="optionsRef"
       class="filter-options flex min-w-0 items-start gap-1"
       :class="[
         optionsClass,

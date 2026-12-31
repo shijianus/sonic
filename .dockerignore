@@ -4,6 +4,7 @@
 !Dockerfile
 !Dockerfile.ncm
 !.dockerignore
+!.nvmrc
 !package.json
 !package-lock.json
 !tsconfig.json

@@ -8,21 +8,7 @@ import type { Song as StoreSong } from '@/stores/interface'
 import { prefersReducedMotion } from '@/utils/motion'
 
 interface Props {
-  song: {
-    id: number | string
-    name: string
-    artist: string
-    cover: string
-    duration: number
-    album?: string
-    url?: string
-    streamUrl?: string
-    qualities?: Array<{ level: string; label: string; bitrate: string; streamUrl?: string; format?: string; desc?: string }>
-    sources?: Array<{ platform: string; platformId: string | number; duration?: number }>
-    streamType?: 'full' | 'trial' | 'unavailable'
-    qualityBadge?: string
-    sha?: string
-  }
+  song: StoreSong & { cover: string }
   index: number
   to?: string
 }
@@ -51,27 +37,7 @@ const handleClick = async (_event: MouseEvent) => {
   const rect = coverEl.getBoundingClientRect()
 
   // 播放歌曲
-  const rawSong = props.song as any
-  const storeSong: StoreSong = {
-    id: rawSong.id,
-    name: rawSong.name,
-    artist: rawSong.artist,
-    album: rawSong.album || '',
-    duration: rawSong.duration,
-    cover: rawSong.cover,
-    url: rawSong.url || rawSong.streamUrl,
-    streamUrl: rawSong.streamUrl,
-    qualities: rawSong.qualities,
-    sources: rawSong.sources,
-    streamType: rawSong.streamType,
-    sha: rawSong.sha,
-    qualityBadge: rawSong.qualityBadge,
-    resolvedSource: rawSong.resolvedSource,
-    resolvedId: rawSong.resolvedId,
-    resolvedTitle: rawSong.resolvedTitle,
-    resolvedArtist: rawSong.resolvedArtist,
-  }
-  playAfterCurrent(storeSong)
+  playAfterCurrent({ ...props.song, url: props.song.url || props.song.streamUrl })
 
   if (prefersReducedMotion()) return
 
@@ -262,12 +228,12 @@ const handleMouseLeave = () => {
     <!-- 信息 -->
     <div class="min-w-0 flex-1">
       <p
-        class="line-clamp-1 text-sm font-semibold transition-colors group-hover:text-[#60a5fa]"
+        class="break-words whitespace-normal text-sm font-semibold transition-colors group-hover:text-[#60a5fa]"
         :class="isCurrent ? 'text-sky-300' : 'text-primary'"
       >
         {{ song.name }}
       </p>
-      <p class="text-primary/50 mt-0.5 truncate text-xs">{{ song.artist }}</p>
+      <p class="text-primary/50 mt-0.5 break-words whitespace-normal text-xs">{{ song.artist }}</p>
     </div>
 
     <!-- 时长 -->

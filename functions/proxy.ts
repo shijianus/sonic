@@ -1,6 +1,6 @@
 import { getUniversalLyrics, searchTracks } from "./_lib/music";
 import { getSonicConfig } from "./_lib/sonic/config";
-import { isSourceEnabledByPolicy } from "./_lib/sonic/licensing";
+import { isSourceEnabledByPolicy, resolveSongSourceIdentity } from "./_lib/sonic/licensing";
 import { isMediaContentType, withMediaStreamLimit } from "./_lib/sonic/media-concurrency";
 import { recordLicensingBlockMetric, redactSensitiveString } from "./_lib/sonic/observability";
 import {
@@ -179,16 +179,17 @@ async function proxyApiRequest(url: URL, request: Request, env?: AppEnv): Promis
   const headers = createCorsHeaders();
   headers.set("Content-Type", "application/json; charset=utf-8");
 
-  const rawSource = (url.searchParams.get("source") || "netease").toLowerCase().trim();
-  const rawId = (url.searchParams.get("id") || "").replace(/^[a-z0-9_-]+:/i, "").trim();
+  const { source, id: rawId } = resolveSongSourceIdentity(
+    url.searchParams.get('source'), types === 'search' ? null : url.searchParams.get('id'),
+  );
 
-  if (rawSource !== "sonic" && !isSourceEnabledByPolicy(rawSource, env)) {
-    recordLicensingBlockMetric(rawSource);
+  if (source !== 'sonic' && !isSourceEnabledByPolicy(source, env)) {
+    recordLicensingBlockMetric(source);
     headers.set("Cache-Control", "no-store");
     return new Response(
       JSON.stringify({
         code: "SOURCE_DISABLED_BY_POLICY",
-        error: `Source '${rawSource}' is disabled by server content policy`,
+        error: `Source '${source}' is disabled by server content policy`,
       }),
       { status: 403, headers },
     );
@@ -202,7 +203,7 @@ async function proxyApiRequest(url: URL, request: Request, env?: AppEnv): Promis
     if (!keyword) {
       return new Response(JSON.stringify([]), { status: 200, headers });
     }
-    const tracks = await searchTracks(env || {}, keyword, rawSource, count, page);
+    const tracks = await searchTracks(env || {}, keyword, source, count, page);
     if (tracks.length > 0 || !getSonicConfig(env).enableGdstudio) {
       const legacyItems = tracks.map((t) => ({
         id: t.id,
@@ -225,7 +226,7 @@ async function proxyApiRequest(url: URL, request: Request, env?: AppEnv): Promis
     if (!getSonicConfig(env).enableGdstudio) {
       return new Response(
         JSON.stringify({
-          url: `/api/music/stream?id=${encodeURIComponent(rawId)}&source=${encodeURIComponent(rawSource)}&quality=${quality}`,
+          url: `/api/music/stream?id=${encodeURIComponent(rawId)}&source=${encodeURIComponent(source)}&quality=${quality}`,
           br,
           source: "local",
         }),
@@ -236,13 +237,13 @@ async function proxyApiRequest(url: URL, request: Request, env?: AppEnv): Promis
     if (!getSonicConfig(env).enableGdstudio) {
       return new Response(
         JSON.stringify({
-          url: rawId ? `/api/music/cover?id=${encodeURIComponent(rawId)}&source=${encodeURIComponent(rawSource)}` : "",
+          url: rawId ? `/api/music/cover?id=${encodeURIComponent(rawId)}&source=${encodeURIComponent(source)}` : "",
         }),
         { status: 200, headers },
       );
     }
   } else if (types === "lyric") {
-    const lyr = await getUniversalLyrics(env || {}, { id: rawId, source: rawSource });
+    const lyr = await getUniversalLyrics(env || {}, { id: rawId, source });
     if (lyr.rawLyric || !getSonicConfig(env).enableGdstudio) {
       return new Response(
         JSON.stringify({

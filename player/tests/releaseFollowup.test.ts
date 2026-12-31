@@ -6,6 +6,8 @@ import { compileScript, parse } from 'vue/compiler-sfc'
 import ts from 'typescript'
 import * as Vue from 'vue'
 import * as searchSuggestions from '@/composables/useSearchSuggestions'
+import { mapToStoreSong } from '@/composables/usePlayActions'
+import { mapSonicTrackToRecommendSong } from '@/api/recommend'
 import * as transformers from '@/utils/transformers'
 import * as searchErrors from '@/utils/searchErrors'
 
@@ -50,7 +52,8 @@ const dependencies: Record<string, unknown> = {
   '@/api': {
     cloudSearch, searchDefault: vi.fn().mockResolvedValue({ data: {} }), searchHotDetail: vi.fn().mockResolvedValue({ data: [] }), searchSuggest: vi.fn(), playlistTrackAll: vi.fn(),
   },
-  '@/api/recommend': { fetchSmartSearch },
+  '@/api/recommend': { fetchSmartSearch, mapSonicTrackToRecommendSong },
+  '@/composables/usePlayActions': { mapToStoreSong },
   '@/composables/useAudio': { useAudio: () => audio },
   '@/composables/useLyrics': { useLyrics: () => ({ mergedLines: Vue.ref([]), activeTimeline: Vue.ref([]), fetchLyrics: vi.fn() }) },
   '@/composables/useSearchSuggestions': searchSuggestions,

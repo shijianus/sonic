@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useAudio } from '@/composables/useAudio'
+import type { Song } from '@/stores/interface'
+import { samePlaybackSong, songPlaybackKey } from '@/utils/audioUtils'
 import { formatDuration } from '@/utils/time'
 import Button from '@/components/Ui/Button.vue'
 import { formatCoverUrl } from '@/utils/imageUrl'
@@ -115,22 +117,21 @@ const {
 
 const draggingIndex = ref<number | null>(null)
 const dragOverIndex = ref<number | null>(null)
-const selected = reactive<Record<string | number, boolean>>({})
+const selected = reactive(new Set<string>())
 
-const toggleSelect = (id: string | number) => (selected[id] = !selected[id])
+const toggleSelect = (song: Song) => {
+  const key = songPlaybackKey(song)
+  if (selected.has(key)) selected.delete(key)
+  else selected.add(key)
+}
 
-const selectedIds = computed(
-  () =>
-    Object.keys(selected)
-      .filter(k => selected[k as any])
-      .map(k => (isNaN(Number(k)) ? k : Number(k))) as any
-)
-
-const selectedCount = computed(() => selectedIds.value.length)
+const selectedSongs = computed(() => playlist.value.filter(song => selected.has(songPlaybackKey(song))))
+const selectedCount = computed(() => selectedSongs.value.length)
 
 const selectAll = () => {
-  const allSelected = playlist.value.every(s => selected[s.id as any])
-  playlist.value.forEach(s => (selected[s.id as any] = !allSelected))
+  const allSelected = selectedCount.value === playlist.value.length
+  selected.clear()
+  if (!allSelected) playlist.value.forEach(song => selected.add(songPlaybackKey(song)))
 }
 
 const onDragStart = (i: number) => (draggingIndex.value = i)
@@ -151,21 +152,21 @@ const onDragEnd = () => {
 }
 
 const doQueueNextSelected = () => {
-  selectedIds.value.forEach((id: any) => queueNext(id as any))
-  Object.keys(selected).forEach(k => (selected[k as any] = false))
+  selectedSongs.value.slice().reverse().forEach(queueNext)
+  selected.clear()
 }
 
 const doDeleteSelected = () => {
-  removeSongs(selectedIds.value as any)
-  Object.keys(selected).forEach(k => (selected[k as any] = false))
+  removeSongs(selectedSongs.value)
+  selected.clear()
 }
 
 const doClearAll = () => {
   clearPlaylistWithUndo()
-  Object.keys(selected).forEach(k => (selected[k as any] = false))
+  selected.clear()
 }
 
-const isCurrent = (s: any) => currentSong.value?.id === s.id
+const isCurrent = (song: Song) => samePlaybackSong(song, currentSong.value)
 
 const totalDuration = computed(() => {
   return playlist.value.reduce((acc, s) => acc + (s.duration || 0), 0)
@@ -263,7 +264,7 @@ const totalDuration = computed(() => {
               >
                 <div
                   v-for="(s, i) in playlist"
-                  :key="s.id || i"
+                  :key="songPlaybackKey(s)"
                   class="playlist-item group relative flex cursor-pointer items-center gap-3.5 px-4 py-2.5 transition-all duration-150"
                   :class="{
                     'item-current': isCurrent(s),
@@ -286,9 +287,9 @@ const totalDuration = computed(() => {
                   <!-- Checkbox -->
                   <input
                     type="checkbox"
-                    :checked="selected[s.id as any]"
+                    :checked="selected.has(songPlaybackKey(s))"
                     class="playlist-checkbox shrink-0"
-                    @change="toggleSelect(s.id as any)"
+                    @change="toggleSelect(s)"
                     @click.stop
                   />
 
@@ -321,12 +322,12 @@ const totalDuration = computed(() => {
                   <!-- Song Info -->
                   <div class="min-w-0 flex-1">
                     <p
-                      class="song-name truncate text-sm font-medium"
+                      class="song-name break-words whitespace-normal text-sm font-medium"
                       :class="{ 'song-name-active': isCurrent(s) }"
                     >
                       {{ s.name }}
                     </p>
-                    <p class="song-artist mt-1 truncate text-xs">{{ s.artist }}</p>
+                    <p class="song-artist mt-1 break-words whitespace-normal text-xs">{{ s.artist }}</p>
                   </div>
 
                   <!-- Right: Duration + Actions -->
@@ -338,14 +339,14 @@ const totalDuration = computed(() => {
                       <button
                         class="item-action-btn"
                         :title="$t('playlistBubble.actions.queueNext')"
-                        @click.stop="queueNext(s.id as any)"
+                        @click.stop="queueNext(s)"
                       >
                         <span class="icon-[mdi--playlist-plus] h-5 w-5"></span>
                       </button>
                       <button
                         class="item-action-btn item-action-btn--danger"
                         :title="$t('playlistBubble.actions.delete')"
-                        @click.stop="removeSong(s.id as any)"
+                        @click.stop="removeSong(s)"
                       >
                         <span class="icon-[mdi--delete-outline] h-5 w-5"></span>
                       </button>

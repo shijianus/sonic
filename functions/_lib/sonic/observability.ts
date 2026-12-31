@@ -189,6 +189,8 @@ interface ObservabilityState {
     proxied206: number;
     body: Record<'engine' | 'http', { started: number; active: number; completed: number; cancelled: number; error: number; timeout: number }>;
     errors: {
+      '400_missing_track': number;
+      '400_invalid_target': number;
       '403': number;
       '404': number;
       '415': number;
@@ -266,6 +268,8 @@ function createInitialState(): ObservabilityState {
         http: { started: 0, active: 0, completed: 0, cancelled: 0, error: 0, timeout: 0 },
       },
       errors: {
+        '400_missing_track': 0,
+        '400_invalid_target': 0,
         '403': 0,
         '404': 0,
         '415': 0,
@@ -500,6 +504,8 @@ export function recordStreamMetric(
     | 'resolved_ok'
     | 'proxied_200'
     | 'proxied_206'
+    | 'err_400_missing_track'
+    | 'err_400_invalid_target'
     | 'err_403'
     | 'err_404'
     | 'err_415'
@@ -518,6 +524,12 @@ export function recordStreamMetric(
       break;
     case 'proxied_206':
       state.stream.proxied206 += 1;
+      break;
+    case 'err_400_missing_track':
+      state.stream.errors['400_missing_track'] += 1;
+      break;
+    case 'err_400_invalid_target':
+      state.stream.errors['400_invalid_target'] += 1;
       break;
     case 'err_403':
       state.stream.errors['403'] += 1;

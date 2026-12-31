@@ -110,10 +110,15 @@ const sortedArtists = computed(() => {
   return list
 })
 
-// 加载分类歌手列表
+let artistGeneration = 0
+let searchGeneration = 0
+
+// 加载分类歌手列表；重置优先于仍在途的旧分页。
 const loadArtists = async (reset = false) => {
-  if (state.isLoadingMore) return
+  if (!reset && (state.isLoadingMore || state.isPageLoading)) return
+  const generation = reset ? ++artistGeneration : artistGeneration
   if (reset) {
+    state.isLoadingMore = false
     state.offset = 0
     state.artists = []
     state.hasMore = true
@@ -134,6 +139,7 @@ const loadArtists = async (reset = false) => {
     if (state.initial !== '') params.initial = state.initial
 
     const res = await artistList(params)
+    if (generation !== artistGeneration) return
     const artists = transformArtists(res as Record<string, unknown>)
 
     const mapped: ArtistItem[] = artists.map(it => ({
@@ -146,11 +152,14 @@ const loadArtists = async (reset = false) => {
     state.hasMore = artists.length === state.limit
     state.offset += state.limit
   } catch {
+    if (generation !== artistGeneration) return
     state.isLoadError = true
     state.hasMore = false
   } finally {
-    if (reset) state.isPageLoading = false
-    state.isLoadingMore = false
+    if (generation === artistGeneration) {
+      if (reset) state.isPageLoading = false
+      state.isLoadingMore = false
+    }
   }
 }
 
@@ -207,6 +216,7 @@ const triggerSearch = async (kw?: string) => {
     clearSearch()
     return
   }
+  const generation = ++searchGeneration
 
   searchState.appliedKeyword = query
   searchState.isSearching = true
@@ -218,6 +228,7 @@ const triggerSearch = async (kw?: string) => {
       cloudSearch({ keywords: query, type: 100, limit: 36, offset: 0 }),
       cloudSearch({ keywords: query, type: 10, limit: 36, offset: 0 }),
     ])
+    if (generation !== searchGeneration) return
 
     const rawArtists = transformArtists(artistsRes as Record<string, unknown>)
     searchState.artists = rawArtists.map(it => ({
@@ -232,15 +243,18 @@ const triggerSearch = async (kw?: string) => {
     searchState.albumTotal =
       (albumsRes as any)?.result?.albumCount ?? searchState.albums.length
   } catch {
+    if (generation !== searchGeneration) return
     searchState.isLoadError = true
     searchState.artists = []
     searchState.albums = []
   } finally {
-    searchState.isLoading = false
+    if (generation === searchGeneration) searchState.isLoading = false
   }
 }
 
 const clearSearch = () => {
+  ++searchGeneration
+  searchState.isLoading = false
   if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
   searchState.keyword = ''
   searchState.appliedKeyword = ''
@@ -256,6 +270,11 @@ const clearSearch = () => {
 watch([type, area, initial], () => loadArtists(true))
 
 onMounted(() => loadArtists(true))
+onBeforeUnmount(() => {
+  ++artistGeneration
+  ++searchGeneration
+  if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
+})
 </script>
 
 <template>
@@ -435,7 +454,7 @@ onMounted(() => loadArtists(true))
                     class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                   />
                 </div>
-                <span class="text-primary truncate text-xs sm:text-sm font-medium transition-colors group-hover:text-sky-400">
+                <span class="text-primary min-w-0 whitespace-normal wrap-anywhere text-xs sm:text-sm font-medium transition-colors group-hover:text-sky-400">
                   {{ artist.name }}
                 </span>
               </router-link>
@@ -477,18 +496,18 @@ onMounted(() => loadArtists(true))
                   </div>
                 </div>
                 <div>
-                  <p class="text-primary truncate text-xs sm:text-sm font-medium group-hover:text-sky-400 transition-colors">
+                  <p class="text-primary min-w-0 whitespace-normal wrap-anywhere text-xs sm:text-sm font-medium group-hover:text-sky-400 transition-colors">
                     {{ album.name }}
                   </p>
                   <router-link
                     v-if="album.artistId"
                     :to="`/artist/${album.artistId}`"
-                    class="text-primary/60 hover:text-sky-400 truncate text-[11px] block transition-colors mt-0.5"
+                    class="text-primary/60 hover:text-sky-400 min-w-0 whitespace-normal wrap-anywhere text-[11px] block transition-colors mt-0.5"
                     @click.stop
                   >
                     {{ album.artist }}
                   </router-link>
-                  <p v-else class="text-primary/60 truncate text-[11px] mt-0.5">
+                  <p v-else class="text-primary/60 min-w-0 whitespace-normal wrap-anywhere text-[11px] mt-0.5">
                     {{ album.artist }}
                   </p>
                 </div>
@@ -517,7 +536,7 @@ onMounted(() => loadArtists(true))
                 class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
               />
             </div>
-            <span class="text-primary truncate text-xs sm:text-sm font-medium transition-colors group-hover:text-sky-400">
+            <span class="text-primary min-w-0 whitespace-normal wrap-anywhere text-xs sm:text-sm font-medium transition-colors group-hover:text-sky-400">
               {{ artist.name }}
             </span>
           </router-link>

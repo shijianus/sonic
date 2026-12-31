@@ -325,13 +325,19 @@ export function mergeCanonicalTracks(existing: CanonicalTrack, incoming: Canonic
   };
 }
 
+function canonicalStreamParams(track: CanonicalTrack, artist: string): string {
+  const source = track.provider || 'netease';
+  const id = track.providerTrackId || track.canonicalTrackId;
+  return `id=${encodeURIComponent(id)}&source=${encodeURIComponent(source)}&title=${encodeURIComponent(track.title)}&artist=${encodeURIComponent(artist)}` +
+    (Number.isFinite(track.duration) && track.duration > 0 ? `&duration=${Math.round(track.duration)}` : '');
+}
+
 export function buildQualitiesForCanonical(track: CanonicalTrack): SonicQualityOption[] {
   if (Array.isArray(track.qualities) && track.qualities.length > 0) {
     return track.qualities;
   }
   const origPlat = track.provider || 'netease';
-  const pid = track.providerTrackId || track.canonicalTrackId;
-  const qParams = `id=${encodeURIComponent(pid)}&source=${encodeURIComponent(origPlat)}&title=${encodeURIComponent(track.title)}&artist=${encodeURIComponent(track.primaryArtist)}`;
+  const qParams = canonicalStreamParams(track, track.primaryArtist);
   const isHighTier = ['netease', 'qq', 'kugou'].includes(origPlat);
 
   const list: SonicQualityOption[] = [];
@@ -370,7 +376,7 @@ export function canonicalToSonicTrack(track: CanonicalTrack): SonicSearchTrack {
   const origPlat = track.provider || 'netease';
   const pid = track.providerTrackId || track.canonicalTrackId;
   const artistDisplay = track.artists.length > 1 ? track.artists.join(' / ') : track.primaryArtist;
-  const qParams = `id=${encodeURIComponent(pid)}&source=${encodeURIComponent(origPlat)}&title=${encodeURIComponent(track.title)}&artist=${encodeURIComponent(artistDisplay)}`;
+  const qParams = canonicalStreamParams(track, artistDisplay);
   const qualities = buildQualitiesForCanonical(track);
   const sources: SonicSearchSource[] =
     track.availableSources.length > 0

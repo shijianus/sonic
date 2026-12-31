@@ -6,6 +6,29 @@ export interface SongSourcePair {
   platformId: string
 }
 
+/** Gateway-supported quality values. Older UI settings are mapped at the request boundary. */
+export type GatewayQuality = 'standard' | 'higher' | 'exhigh' | 'lossless'
+
+export const normalizeGatewayQuality = (value: unknown): GatewayQuality => {
+  switch (String(value || '').trim().toLowerCase()) {
+    case 'standard':
+      return 'standard'
+    case 'higher':
+      return 'higher'
+    case 'lossless':
+    case 'hires':
+      return 'lossless'
+    case 'exhigh':
+    case 'jyeffect':
+    case 'sky':
+    case 'jymaster':
+    case '':
+      return 'exhigh'
+    default:
+      return 'exhigh'
+  }
+}
+
 export const normalizeSongSource = (value: unknown): string => {
   const source = String(value || '').trim().toLowerCase()
   if (source === 'ncm') return 'netease'
@@ -13,6 +36,20 @@ export const normalizeSongSource = (value: unknown): string => {
   if (source === 'syn' || source === 'test') return 'synthetic'
   return source
 }
+
+/** 同一展示 ID 可能对应不同录音。自动换源更新 resolved*，不能改变队列身份。 */
+export const songPlaybackKey = (song: Song): string => {
+  const source = normalizeSongSource(song.source) === 'sonic' ? song.platform : song.source || song.platform
+  const original = song.sources?.[0]
+  return JSON.stringify([
+    String(song.id),
+    song.isLocal ? 'local' : normalizeSongSource(source || original?.platform),
+    String(song.platformId ?? original?.platformId ?? song.id),
+  ])
+}
+
+export const samePlaybackSong = (song: Song, other?: Song | null): boolean =>
+  !!other && (song === other || songPlaybackKey(song) === songPlaybackKey(other))
 
 /** A provider ID is meaningful only with its own provider; never relabel a prefixed ID. */
 export const songSourcePair = (source: unknown, id: unknown): SongSourcePair | undefined => {
@@ -42,11 +79,21 @@ export const songSourceCandidates = (song: Partial<Song>): SongSourcePair[] => {
       result.push(pair)
     }
   }
-  const originalSource = song.source || song.platform
+  // 聚合接口可同时返回 source=sonic 和真实的单平台 platform。
+  const originalSource = normalizeSongSource(song.source) === 'sonic'
+    ? song.platform || song.source
+    : song.source || song.platform
   const prefixedId = songSourcePair('', song.id)
   add(prefixedId)
   if (!prefixedId && originalSource) add(songSourcePair(originalSource, song.platformId ?? song.id))
   for (const source of song.sources || []) add(songSourcePair(source.platform, source.platformId))
+  // Some older gateways expose the only provider binding in their stream URL.
+  // Never use its implicit NetEase default or override contradictory source data.
+  if (!result.length && !song.sources?.length && (!originalSource || normalizeSongSource(originalSource) === 'sonic')) {
+    const stream = musicStreamUrl(song.url || song.streamUrl)
+    const pair = stream?.searchParams.get('source') ? streamSourcePair(stream.href) : undefined
+    if (pair && pair.platformId === String(song.platformId ?? song.id)) add(pair)
+  }
   // Legacy NetEase-only lists expose bare numeric IDs. Do not apply this default to
   // aggregate/foreign IDs or to an incomplete cross-provider source mapping.
   if (!result.length && !originalSource && !song.sources?.length && /^\d+$/.test(String(song.id ?? ''))) {
@@ -65,6 +112,12 @@ export const musicStreamUrl = (value?: string): URL | undefined => {
   } catch {}
   return undefined
 }
+
+/** 重建网关 URL 时只保留明确的试听限制，不复制签名或其他临时参数。 */
+export const requiresFullStream = (song: Partial<Song>): boolean =>
+  song.fullOnly === true ||
+  musicStreamUrl(song.url)?.searchParams.get('allowTrial') === '0' ||
+  musicStreamUrl(song.streamUrl)?.searchParams.get('allowTrial') === '0'
 
 export const streamSourcePair = (value?: string): SongSourcePair | undefined => {
   const url = musicStreamUrl(value)

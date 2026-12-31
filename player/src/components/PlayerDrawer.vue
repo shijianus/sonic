@@ -17,7 +17,7 @@ import { useDrawerTransition } from '@/composables/useDrawerTransition'
 import { syncWordElements } from '@/utils/lyricsWordSync'
 import VinylDisc from '@/components/Player/VinylDisc.vue'
 import AddToPlaylistDialog from '@/components/Dialog/AddToPlaylistDialog.vue'
-import { formatCoverUrl } from '@/utils/imageUrl'
+import { DEFAULT_COVER_DATA_URI, formatCoverUrl } from '@/utils/imageUrl'
 import { useLibraryStore } from '@/stores/modules/library'
 import { useDownloadStore } from '@/stores/modules/download'
 import { useToastStore } from '@/stores/modules/toast'
@@ -34,7 +34,7 @@ const toastStore = useToastStore()
 // ═══ 当前歌曲操作(喜欢 / 下载 / 加入歌单)═══
 const isAddToPlaylistOpen = ref(false)
 const isCurrentLiked = computed(() =>
-  currentSong.value ? libraryStore.isSongLiked(currentSong.value.id) : false
+  currentSong.value ? libraryStore.isSongLiked(currentSong.value) : false
 )
 
 const toggleLikeCurrent = () => {
@@ -800,7 +800,7 @@ onUnmounted(() => {
               @error="(e: Event) => {
                 const el = e.target as HTMLImageElement;
                 if (el && !el.src.includes('data:image')) {
-                  el.src = formatCoverUrl('', { artist: currentSong?.artist });
+                  el.src = DEFAULT_COVER_DATA_URI
                 }
               }"
             />

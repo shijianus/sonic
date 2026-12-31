@@ -67,7 +67,7 @@
 - **HTTP `401 ENGINE_UNAUTHORIZED`**：未携带或携带无效 `X-Sonic-Engine-Key` 访问内部引擎；
 - **HTTP `404 STREAM_NOT_FOUND`**：正常态下单曲无版权或无法匹配音源；
 - **HTTP `429 RATE_LIMITED`**：请求超出限流阈值；
-- **HTTP `503 STREAM_UNAVAILABLE_DEGRADED`**：**本地引擎离线且边缘无缓存时的明确降级错误**（与常规 404 严格区分，便于前端展示友好提示并停止跳歌）。
+- **HTTP `503 STREAM_TEMPORARILY_UNAVAILABLE`**：音源暂不可用（包括本地引擎离线）；响应 `Cache-Control: no-store`，可重试。仅确认缺曲时返回 `404 STREAM_NOT_FOUND`。
 
 ---
 

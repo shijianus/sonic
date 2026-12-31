@@ -382,7 +382,6 @@ export const useDownloadStore = defineStore('download', {
     /** 离线播放已下载音乐 */
     playDownloaded(downloadedSong: DownloadedSong) {
       const audioStore = useAudioStore()
-      const blobUrl = URL.createObjectURL(downloadedSong.file)
       const songItem: Song = {
         id: downloadedSong.id,
         name: downloadedSong.name,
@@ -390,7 +389,6 @@ export const useDownloadStore = defineStore('download', {
         album: downloadedSong.album,
         duration: (downloadedSong.duration || 0) * 1000,
         cover: downloadedSong.cover,
-        url: blobUrl,
         isLocal: true,
         qualityBadge: downloadedSong.qualityBadge,
         qualities: [
@@ -402,7 +400,7 @@ export const useDownloadStore = defineStore('download', {
           },
         ],
       }
-      audioStore.playSong(songItem, 0)
+      audioStore.playAfterCurrent(songItem)
     },
   },
 })

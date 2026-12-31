@@ -232,7 +232,6 @@ const toSongList = (items: typeof downloads.value): Song[] => {
       album: d.album,
       duration: (d.duration || 0) * 1000,
       cover: d.cover,
-      url: d.file ? URL.createObjectURL(d.file) : '',
       isLocal: true,
       qualityBadge: badge,
       qualities: [
@@ -500,7 +499,7 @@ const formatSize = (bytes?: number) => {
               :aria-label="`${item.name} - ${item.artist}`"
               @dblclick="playSingle(item, index)"
               @keydown.enter.self="playSingle(item, index)"
-              class="download-song-item group relative grid grid-cols-12 items-center gap-3 rounded-xl p-2.5 transition-colors duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-sky-500/50 cursor-pointer overflow-hidden border min-h-[56px] h-[56px]"
+              class="download-song-item group relative grid grid-cols-12 items-center gap-3 rounded-xl p-2.5 transition-colors duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-sky-500/50 cursor-pointer overflow-hidden border min-h-[56px]"
               :class="[
                 isCurrentPlaying(item)
                   ? 'border-sky-500/30'
@@ -583,11 +582,11 @@ const formatSize = (bytes?: number) => {
                 <div class="min-w-0 flex-1">
                   <h3
                     :title="item.name"
-                    class="line-clamp-1 text-[15px] font-semibold text-primary transition-colors"
+                    class="wrap-anywhere text-[15px] font-semibold text-primary transition-colors"
                   >
                     {{ item.name }}
                   </h3>
-                  <p :title="item.artist" class="mt-0.5 truncate text-[13px] text-primary/70 font-medium">
+                  <p :title="item.artist" class="mt-0.5 wrap-anywhere text-[13px] text-primary/70 font-medium">
                     {{ item.artist || t('player.unknownArtist') }}
                   </p>
                 </div>
@@ -595,7 +594,7 @@ const formatSize = (bytes?: number) => {
 
               <!-- 专辑 (Col 3: 2 cols) -->
               <div role="cell" class="col-span-2 min-w-0 hidden md:block">
-                <span :title="item.album" class="truncate text-[13px] text-primary/70 font-medium block">
+                <span :title="item.album" class="wrap-anywhere text-[13px] text-primary/70 font-medium block">
                   {{ item.album || '-' }}
                 </span>
               </div>

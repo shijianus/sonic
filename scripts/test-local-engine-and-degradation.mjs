@@ -29,6 +29,7 @@ import { onRequest as handleSonicForward } from '../functions/api/sonic/forward'
 import { createSession } from '../functions/_lib/auth';
 import { createSonicServer } from '../server/index';
 import { withProviderFixtures } from './test-fixtures/provider-fetch.mjs';
+import { putSonicCachedJson } from '../functions/_lib/sonic/cache';
 
 let passed = 0;
 let failed = 0;
@@ -305,13 +306,15 @@ async function runTests() {
       assert(String(json3.meta.attempts[0]?.error || '').includes('Circuit OPEN'), 'Fast-fail recorded in meta.attempts');
 
       // Step 5c-bis: Stale cache fallback serves previously cached "起风了" while circuit is OPEN!
-      const staleEnv = { ...cfEnv, SONIC_CACHE_SEARCH_TTL_SEC: '0' };
+      await putSonicCachedJson('search-nexus-v4', 'q=起风了:p=1:c=20', json1, 0, 86400, cfEnv);
+      await new Promise(resolve => setTimeout(resolve, 5));
       const resStale = await handleNexusSearchRequest(
         new Request('https://sonic.epocanvas.tech/api/sonic/search/nexus?q=%E8%B5%B7%E9%A3%8E%E4%BA%86'),
         cfEnv,
       );
       const jsonStale = await resStale.json();
       assert(resStale.status === 200 && jsonStale.data.tracks.length === 1, 'Cached search result served immediately during outage');
+      assert(resStale.headers.get('X-Sonic-Cache') === 'STALE' && jsonStale.meta.cacheLevel === 'memory-stale', 'Expired search cache is explicitly identified as stale');
 
       // Step 5d: A Kuwo region prompt is unavailable while the Engine is down.
       const fetchLoopback = globalThis.fetch;
@@ -326,8 +329,9 @@ async function runTests() {
           env: cfEnv,
         });
         const streamJson = await streamRes.json();
-        assert(streamRes.status === 404, `Unresolvable stream returns 404 (got ${streamRes.status})`);
-        assert(streamJson.error?.code === 'STREAM_NOT_FOUND', 'Unresolvable stream returns machine-readable STREAM_NOT_FOUND');
+        assert(streamRes.status === 503, `Engine outage is retryable, not a confirmed missing recording (got ${streamRes.status})`);
+        assert(streamJson.error?.code === 'STREAM_TEMPORARILY_UNAVAILABLE', 'Outage returns machine-readable STREAM_TEMPORARILY_UNAVAILABLE');
+        assert(streamRes.headers.get('Cache-Control') === 'no-store', 'Temporary media failures must not be cached');
       });
 
       // Step 5e: Cooldown elapses -> HALF_OPEN probe -> recovers to CLOSED

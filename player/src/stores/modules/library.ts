@@ -8,6 +8,7 @@ import { defineStore } from 'pinia'
 import type { Song } from '../interface'
 import piniaPersistConfig from '../persist'
 import { safeStorage } from '@/utils/safeStorage'
+import { requiresFullStream, songPlaybackSource, songSourceCandidates, type SongSourcePair } from '@/utils/audioUtils'
 import {
   ACCOUNT_COLLECTIONS,
   AccountApiError,
@@ -28,6 +29,91 @@ export interface LikedSongItem {
   duration?: number
   mvId?: string | number
   likedAt: number
+  /** 首项为选中的音源，其余为可重试的候选。旧记录无此字段。 */
+  sources?: SongSourcePair[]
+  isLocal?: boolean
+  fullOnly?: boolean
+}
+
+const safePair = (pair: SongSourcePair) =>
+  typeof pair?.platform === 'string' && /^[a-z][a-z0-9_-]{0,31}$/.test(pair.platform) &&
+  typeof pair.platformId === 'string' && /^[A-Za-z0-9._~-]{1,256}$/.test(pair.platformId)
+
+function libraryCover(song: Partial<Song>) {
+  const cover = song.cover?.trim()
+  if (!cover) return undefined
+  if (song.isLocal && /^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(cover)) return cover
+  if (/^(?!\/\/)[\w./~-]+$/.test(cover)) return cover
+  // 保留常用封面和尺寸参数，不同步签名、临时令牌或嵌套代理链接。
+  try {
+    const url = new URL(cover, location.origin)
+    if (url.username || url.password) return undefined
+    const local = url.origin === location.origin && url.pathname === '/api/music/cover'
+    if (!local && url.protocol !== 'https:') return undefined
+    const allowed = local ? ['id', 'source', 'artist', 'size'] : ['param']
+    if ([...url.searchParams.keys()].some(key => !allowed.includes(key))) return undefined
+    return local ? url.pathname + url.search : url.origin + url.pathname + url.search
+  } catch {
+    return undefined
+  }
+}
+
+function librarySong(song: Partial<Song> & Pick<Song, 'id'>): LikedSongItem {
+  const item: LikedSongItem = {
+    id: song.id,
+    name: song.name || '',
+    artist: song.artist || '',
+    album: song.album,
+    cover: libraryCover(song),
+    duration: song.duration,
+    mvId: song.mvId,
+    likedAt: Date.now(),
+  }
+  if (song.isLocal || song.url?.startsWith('blob:')) return { ...item, isLocal: true }
+  if (requiresFullStream(song)) item.fullOnly = true
+
+  // 只提取明确的来源配对，不把旧版纯数字 ID 的默认平台推断写进收藏。
+  const input = {
+    ...song,
+    source: song.source || 'sonic',
+    sources: Array.isArray(song.sources) ? song.sources.filter(Boolean) : [],
+  }
+  const preferred = songPlaybackSource(input)
+  const pairs = songSourceCandidates(input).filter(safePair)
+  if (preferred) {
+    const index = pairs.findIndex(pair => pair.platform === preferred.platform && pair.platformId === preferred.platformId)
+    if (index > 0) pairs.unshift(...pairs.splice(index, 1))
+  }
+  if (pairs.length || song.source || song.platform || song.sources?.length || song.resolvedSource) {
+    item.sources = pairs
+  }
+  return item
+}
+
+function playableSong(item: LikedSongItem): Song {
+  const song: Song = {
+    id: item.id,
+    name: item.name,
+    artist: item.artist,
+    album: item.album,
+    cover: item.cover,
+    duration: item.duration || 0,
+    mvId: item.mvId,
+  }
+  if (item.isLocal || /^local_\d+_/.test(String(item.id))) return { ...song, isLocal: true }
+  if (item.fullOnly === true) song.fullOnly = true
+  if (Array.isArray(item.sources)) {
+    song.sources = item.sources.filter(safePair).map(({ platform, platformId }) => ({ platform, platformId }))
+    const preferred = song.sources[0]
+    if (preferred) {
+      song.resolvedSource = preferred.platform
+      song.resolvedPlatformId = preferred.platformId
+    } else {
+      // 有来源声明却没有合法配对，不能把聚合 ID 当作旧版网易云 ID。
+      song.source = 'sonic'
+    }
+  }
+  return song
 }
 
 export interface CollectedPlaylistItem {
@@ -134,6 +220,15 @@ const MAX_OPERATIONS_PER_MUTATION = 100
 
 const sameId = (a: string | number | undefined, b: string | number | undefined) =>
   a !== undefined && b !== undefined && String(a) === String(b)
+
+function sameLikedRecording(saved: LikedSongItem, candidate: LikedSongItem): boolean {
+  if (Boolean(saved.isLocal) !== Boolean(candidate.isLocal)) return false
+  const a = saved.sources?.[0]
+  const b = candidate.sources?.[0]
+  if (a && b) return a.platform === b.platform && a.platformId === b.platformId
+  // Keep legacy entries without source metadata addressable by their original ID.
+  return sameId(saved.id, candidate.id)
+}
 
 const clone = <T>(value: T): T => {
   try {
@@ -422,15 +517,21 @@ export const useLibraryStore = defineStore('library', {
       this.persistNamespace(this.accountNamespace)
     },
 
-    isSongLiked(id: string | number | undefined): boolean {
-      return this.likedSongs.some((s: LikedSongItem) => sameId(s.id, id))
+    isSongLiked(song: string | number | Partial<Song> | undefined): boolean {
+      if (song && typeof song === 'object') {
+        if (song.id === undefined) return false
+        const candidate = librarySong({ ...song, id: song.id })
+        return this.likedSongs.some((saved: LikedSongItem) => sameLikedRecording(saved, candidate))
+      }
+      return this.likedSongs.some((saved: LikedSongItem) => sameId(saved.id, song))
     },
 
     toggleLikeSong(song: Partial<Song> & { id: string | number }): boolean {
-      const idx = this.likedSongs.findIndex((s: LikedSongItem) => sameId(s.id, song.id))
+      const value = librarySong(song)
+      const idx = this.likedSongs.findIndex((saved: LikedSongItem) => sameLikedRecording(saved, value))
       if (idx !== -1) {
-        this.likedSongs.splice(idx, 1)
-        this.recordLocalMutation({ type: 'delete', collection: 'likedSongs', id: String(song.id) })
+        const [removed] = this.likedSongs.splice(idx, 1)
+        this.recordLocalMutation({ type: 'delete', collection: 'likedSongs', id: String(removed.id) })
         import('./recommend')
           .then(({ useRecommendStore }) => {
             try {
@@ -450,18 +551,13 @@ export const useLibraryStore = defineStore('library', {
           .catch(() => {})
         return false
       }
-      const value: LikedSongItem = {
-        id: song.id,
-        name: song.name || '',
-        artist: song.artist || '',
-        album: song.album,
-        cover: song.cover,
-        duration: song.duration,
-        mvId: song.mvId,
-        likedAt: Date.now(),
+      // The account contract keys items by ID. Preserve existing entries and
+      // allocate a stable saved ID only when two distinct recordings collide.
+      if (this.likedSongs.some((saved: LikedSongItem) => sameId(saved.id, value.id))) {
+        value.id = `saved_${crypto.randomUUID()}`
       }
       this.likedSongs.unshift(value)
-      this.recordLocalMutation({ type: 'upsert', collection: 'likedSongs', id: String(song.id), value })
+      this.recordLocalMutation({ type: 'upsert', collection: 'likedSongs', id: String(value.id), value })
       import('./recommend')
         .then(({ useRecommendStore }) => {
           try {
@@ -490,16 +586,7 @@ export const useLibraryStore = defineStore('library', {
 
     /** 喜欢的歌曲映射为 Store 层 Song，可直接入队播放 */
     toPlayableSongs(): Song[] {
-      return this.likedSongs.map((s: LikedSongItem) => ({
-        id: s.id,
-        name: s.name,
-        artist: s.artist,
-        album: s.album,
-        cover: s.cover,
-        duration: s.duration || 0,
-        mvId: s.mvId,
-        liked: true,
-      }))
+      return this.likedSongs.map(item => ({ ...playableSong(item), liked: true }))
     },
 
     // ---------- 收藏歌单 ----------
@@ -682,16 +769,7 @@ export const useLibraryStore = defineStore('library', {
       const pl = this.userPlaylists.find((p: UserPlaylistItem) => p.id === playlistId)
       if (!pl) return false
       if (pl.songs.some((s: LikedSongItem) => sameId(s.id, song.id))) return false
-      pl.songs.unshift({
-        id: song.id,
-        name: song.name || '',
-        artist: song.artist || '',
-        album: song.album,
-        cover: song.cover,
-        duration: song.duration,
-        mvId: song.mvId,
-        likedAt: Date.now(),
-      })
+      pl.songs.unshift(librarySong(song))
       this.recordLocalMutation({ type: 'upsert', collection: 'userPlaylists', id: playlistId, value: pl })
       return true
     },
@@ -710,15 +788,7 @@ export const useLibraryStore = defineStore('library', {
     toPlayableSongsForUserPlaylist(playlistId: string): Song[] {
       const pl = this.userPlaylists.find((p: UserPlaylistItem) => p.id === playlistId)
       if (!pl) return []
-      return pl.songs.map((s: LikedSongItem) => ({
-        id: s.id,
-        name: s.name,
-        artist: s.artist,
-        album: s.album,
-        cover: s.cover,
-        duration: s.duration || 0,
-        mvId: s.mvId,
-      }))
+      return pl.songs.map(playableSong)
     },
 
     // ---------- Namespace and queue internals ----------

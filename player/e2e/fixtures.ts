@@ -29,15 +29,14 @@ export const test = base.extend<{ pageErrors: string[]; appLanguage: 'en' | 'zh'
     }, appLanguage)
     await use(page)
   },
-  pageErrors: async ({ page }, use) => {
+  pageErrors: [async ({ page }, use) => {
     const errors: string[] = []
-    page.on('pageerror', err => errors.push(String((err as Error)?.message || err)))
+    const capture = (err: Error) => errors.push(String(err?.message || err))
+    page.on('pageerror', capture)
     await use(errors)
-  },
-})
-
-test.afterEach(async ({ pageErrors }) => {
-  expect(pageErrors, 'uncaught page errors').toEqual([])
+    page.off('pageerror', capture)
+    expect(errors, 'uncaught page errors').toEqual([])
+  }, { auto: true }],
 })
 
 export { expect }
@@ -72,6 +71,32 @@ export async function expectPlaying(page: Page): Promise<void> {
 
 export async function expectPaused(page: Page): Promise<void> {
   await expect.poll(async () => (await getAudio(page))?.paused, { timeout: 20_000 }).toBe(true)
+}
+
+/** 挂起实际的首个音频 GET；当前播放器不再先请求 /song/url/v1。 */
+export async function holdTrackStream(page: Page, trackId: string) {
+  let release!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  let requested = false
+  let delivered = false
+  await page.route(url => url.pathname === '/api/music/stream' && url.searchParams.get('id') === trackId, async route => {
+    if (route.request().resourceType() !== 'media' || requested) return route.fallback()
+    requested = true
+    const response = await route.fetch()
+    expect(response.status()).toBe(206)
+    expect(response.headers()['content-type']).toBe('audio/wav')
+    await gate
+    await route.fulfill({ response })
+    delivered = true
+  })
+  return {
+    waitForRequest: () => expect.poll(() => requested).toBe(true),
+    release,
+    async deliver() {
+      release()
+      await expect.poll(() => delivered).toBe(true)
+    },
+  }
 }
 
 /** 页面是否出现横向溢出（响应式基础检查） */

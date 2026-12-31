@@ -12,6 +12,10 @@ import {
 import { assertStagingAcceptance, buildPagesDeploymentTree, parseDeploymentOrigin, verifyStableStagingInviteTarget } from '../scripts/pages-release-lib.mjs';
 
 const repo = resolve(import.meta.dirname, '..');
+const gatewayInputs = [
+  'player/playwright.gateway.config.ts', 'player/e2e/fixtures.ts',
+  'player/e2e/gateway/local-playback.spec.ts', 'player/e2e/gateway/local-playback.responsive.spec.ts',
+];
 const strictRateLimit = { configuredBackend: 'durable-object', requireDistributed: true, distributedAtomic: true, failClosedOnDegrade: true, productionCompliant: true };
 const stagingNamespace = 'e'.repeat(32);
 const stagingAccessNamespace = 'b'.repeat(32);
@@ -384,6 +388,7 @@ describe('complete, secret-safe release source packages', { timeout: 30_000 }, (
   });
 
   it.each([
+    '.nvmrc', 'vitest.config.ts', 'scripts/check-playback-run.mjs', ...gatewayInputs,
     'Dockerfile.ncm', '.dockerignore', 'player/tsconfig.json', 'player/scripts',
     'player/src/auto-import/imports.d.ts', 'player/eslint.config.mjs',
     'scripts/theme-lint-baseline.json', '.github/workflows/ci.yml',
@@ -486,6 +491,15 @@ describe('complete, secret-safe release source packages', { timeout: 30_000 }, (
     expect(runWriter(root, ['--partial-docker-stage', '--print'], { ...supplied, SONIC_BUILD_TIME: '' }).status).not.toBe(0);
   });
 
+  it('refuses to package without the gateway config even before the first manifest is written', () => {
+    const root = fixture();
+    rmSync(join(root, 'player/playwright.gateway.config.ts'));
+    const result = runWriter(root, ['--output', 'dist/release.json']);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('Missing required release input: player/playwright.gateway.config.ts');
+    expect(existsSync(join(root, 'dist/release.json'))).toBe(false);
+  });
+
   it('round-trips a fixture tarball and refuses stale builds and archive overwrite', () => {
     const root = fixture();
     const build = runWriter(root, ['--output', 'dist/release.json']);
@@ -499,6 +513,12 @@ describe('complete, secret-safe release source packages', { timeout: 30_000 }, (
     const extracted = temporary();
     const tar = process.platform === 'win32' ? 'C:/Windows/System32/tar.exe' : 'tar';
     execFileSync(tar, ['-xzf', descriptor.archive, '-C', extracted]);
+    const index = JSON.parse(readFileSync(join(extracted, 'release-files.json'), 'utf8'));
+    const paths = index.files.map(({ path }: { path: string }) => path);
+    for (const name of gatewayInputs) {
+      expect(paths.filter((path: string) => path === name)).toEqual([name]);
+      expect(readFileSync(join(extracted, name))).toEqual(readFileSync(join(root, name)));
+    }
     expect(verify(extracted).status).toBe(0);
     const again = spawnSync(process.execPath, command, { cwd: root, encoding: 'utf8' });
     expect(again.status).not.toBe(0);
@@ -509,6 +529,131 @@ describe('complete, secret-safe release source packages', { timeout: 30_000 }, (
     expect(stale.stderr).toContain('Source digest mismatch');
   });
 
+  describe('playback report acceptance', () => {
+    function runCheck(suite: string, report: unknown, discovered: unknown, exitCode = '0', output = '') {
+      const root = temporary();
+      put(root, 'report.json', JSON.stringify(report));
+      put(root, 'discovered.json', JSON.stringify(discovered));
+      put(root, 'runner.log', output);
+      return spawnSync(process.execPath, [join(repo, 'scripts/check-playback-run.mjs'), suite,
+        join(root, 'report.json'), exitCode, join(root, 'discovered.json'), join(root, 'runner.log')], { cwd: repo, encoding: 'utf8' });
+    }
+    function browserFixture(suite = 'gateway') {
+      return {
+        config: { rootDir: join(repo, 'player/e2e', suite === 'gateway' ? 'gateway' : 'specs') },
+        stats: { expected: 2, unexpected: 0, skipped: 0, flaky: 0 }, errors: [] as object[],
+        suites: [{ specs: ['desktop-chromium', 'mobile-chromium'].map(projectName => ({
+          id: `${projectName}-case`, tests: [{ projectName, expectedStatus: 'passed', status: 'expected', results: [{
+            status: 'passed', retry: 0, errors: [] as object[],
+            attachments: [{ name: 'screenshot', contentType: 'image/png', path: join(repo, 'favicon.png') }],
+          }] }],
+        })) }],
+      };
+    }
+    function rootFixture() {
+      const testResults = ['playable-stream-recovery', 'release-followup-stream', 'config-parity'].map(name => ({
+        name: join(repo, `tests/${name}.test.ts`), status: 'passed', message: '',
+        assertionResults: [{ ancestorTitles: ['suite'], title: name, status: 'passed', failureMessages: [] as string[] }],
+      }));
+      return {
+        numTotalTestSuites: 3, numPassedTestSuites: 3, numFailedTestSuites: 0, numPendingTestSuites: 0,
+        numTotalTests: 3, numPassedTests: 3, numFailedTests: 0, numPendingTests: 0, numTodoTests: 0,
+        numUnhandledErrors: 0, success: true, testResults,
+      };
+    }
+    const rootDiscovery = () => rootFixture().testResults.map(test => ({ file: test.name, name: `suite > ${test.assertionResults[0].title}` }));
+
+    it.each(['mock', 'gateway'])('accepts exact %s discovery and successful desktop/mobile execution', suite => {
+      const result = runCheck(suite, browserFixture(suite), browserFixture(suite));
+      expect(result.status, result.stderr).toBe(0);
+      expect(JSON.parse(result.stdout)).toMatchObject({ passed: 2, discovered: 2, executed: 2, exitCode: 0 });
+    });
+    it('accepts exact root discovery and successful assertions', () => {
+      const result = runCheck('root', rootFixture(), rootDiscovery());
+      expect(result.status, result.stderr).toBe(0);
+      expect(JSON.parse(result.stdout)).toMatchObject({ passed: 3, discovered: 3, executed: 3 });
+    });
+
+    it.each(['missing case', 'extra case', 'duplicate case', 'replaced ID', 'wrong discovery suite',
+      'discovery error', 'runner error', 'retry', 'expected failure', 'skipped', 'flaky', 'wrong count',
+      'missing screenshot', 'invalid PNG', 'empty run'])('rejects browser %s even when the runner reports success', problem => {
+      const report = browserFixture();
+      const discovered = browserFixture();
+      const specs = report.suites[0].specs;
+      const test = specs[1].tests[0];
+      switch (problem) {
+        case 'missing case': specs.pop(); report.stats.expected--; break;
+        case 'extra case': specs.push({ ...specs[0], id: 'extra' }); report.stats.expected++; break;
+        case 'duplicate case': specs.push(specs[0]); report.stats.expected++; break;
+        case 'replaced ID': specs[0].id = 'replacement'; break;
+        case 'wrong discovery suite': discovered.config.rootDir = join(repo, 'player/e2e/specs'); break;
+        case 'discovery error': discovered.errors.push({ message: 'collection failure' }); break;
+        case 'runner error': report.errors.push({ message: 'worker failure' }); break;
+        case 'retry': test.results.push(test.results[0]); break;
+        case 'expected failure': test.expectedStatus = 'failed'; break;
+        case 'skipped': report.stats.skipped++; break;
+        case 'flaky': report.stats.flaky++; break;
+        case 'wrong count': report.stats.expected++; break;
+        case 'missing screenshot': test.results[0].attachments = []; break;
+        case 'invalid PNG': test.results[0].attachments[0].path = join(repo, 'package.json'); break;
+        case 'empty run': report.suites = []; report.stats.expected = 0; break;
+      }
+      expect(runCheck('gateway', report, discovered).status).toBe(1);
+    });
+
+    it.each(['collection error', 'file failure', 'assertion failure', 'hidden unhandled error',
+      'missing case', 'extra case', 'duplicate case', 'duplicate file', 'replaced case', 'wrong count', 'skipped'])
+    ('rejects root %s despite success:true and zero reported failed assertions', problem => {
+      const report = rootFixture();
+      const discovered = rootDiscovery();
+      const test = report.testResults[0];
+      switch (problem) {
+        case 'collection error': report.numFailedTestSuites = 1; break;
+        case 'file failure': test.status = 'failed'; test.message = 'load failed'; break;
+        case 'assertion failure': test.assertionResults[0].status = 'failed'; break;
+        case 'hidden unhandled error': report.numUnhandledErrors = 1; break;
+        case 'missing case': test.assertionResults = []; report.numTotalTests--; report.numPassedTests--; break;
+        case 'extra case': test.assertionResults.push({ ...test.assertionResults[0], title: 'extra' }); report.numTotalTests++; report.numPassedTests++; break;
+        case 'duplicate case': test.assertionResults.push(test.assertionResults[0]); report.numTotalTests++; report.numPassedTests++; break;
+        case 'duplicate file': report.testResults[1] = test; break;
+        case 'replaced case': test.assertionResults[0].title = 'replacement'; break;
+        case 'wrong count': report.numTotalTests++; report.numPassedTests++; break;
+        case 'skipped': report.numPendingTests = 1; break;
+      }
+      expect(runCheck('root', report, discovered).status).toBe(1);
+    });
+    it('requires the actual zero exit and a readable discovery list', () => {
+      expect(runCheck('gateway', browserFixture(), browserFixture(), '1').status).toBe(1);
+      expect(runCheck('root', rootFixture(), rootDiscovery(), '1').status).toBe(1);
+      expect(runCheck('root', rootFixture(), null).status).toBe(1);
+      expect(runCheck('gateway', browserFixture(), {}).status).toBe(1);
+      const result = spawnSync(process.execPath, [join(repo, 'scripts/check-playback-run.mjs'),
+        'root', 'missing.json', '0'], { cwd: repo, encoding: 'utf8' });
+      expect(result.status).toBe(1);
+    });
+    it('keeps the real case counts when rejecting a failed runner', () => {
+      const report = browserFixture();
+      report.stats.expected = 1;
+      report.stats.unexpected = 1;
+      const test = report.suites[0].specs[1].tests[0];
+      test.status = 'unexpected';
+      test.results[0].status = 'failed';
+      const result = runCheck('gateway', report, browserFixture(), '1');
+      expect(result.status).toBe(1);
+      expect(JSON.parse(result.stdout)).toMatchObject({ exitCode: 1, passed: 1, failed: 1, discovered: 2, executed: 2 });
+    });
+    it('rejects an internal runner diagnostic even with exit zero and errors:[]', () => {
+      const result = runCheck('gateway', browserFixture(), browserFixture(), '0',
+        '\u001b[31mInternal error: step id not found: fixture@57\u001b[0m\n');
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('Browser runner logged an internal error');
+      expect(JSON.parse(result.stdout)).toMatchObject({ exitCode: 0, passed: 2, failed: 0, discovered: 2, executed: 2 });
+    });
+    it('accepts an ordinary runtime warning without masking the successful counts', () => {
+      expect(runCheck('gateway', browserFixture(), browserFixture(), '0', 'Warning: NO_COLOR ignored\n').status).toBe(0);
+    });
+  });
+
   it('uses only the evidenced Node base digest and an explicitly partial frontend metadata step', () => {
     const expected = 'node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914';
     for (const file of ['Dockerfile', 'Dockerfile.ncm']) {
@@ -516,6 +661,8 @@ describe('complete, secret-safe release source packages', { timeout: 30_000 }, (
       const bases = [...source.matchAll(/^FROM (\S+)/gm)].map(match => match[1]);
       expect(bases.length).toBeGreaterThan(0);
       expect(bases.every(base => base === expected)).toBe(true);
+      expect(source).toContain('COPY .nvmrc /tmp/.nvmrc');
+      expect(source).toContain('process.versions.node');
     }
     const dockerfile = readFileSync(join(repo, 'Dockerfile'), 'utf8');
     expect(dockerfile).toContain('--partial-docker-stage');

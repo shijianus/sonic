@@ -3,6 +3,8 @@ import { cloudSearch, searchSuggest, searchDefault, searchHotDetail, playlistTra
 import LazyImage from '@/components/Ui/LazyImage.vue'
 import Pagination from '@/components/Ui/Pagination.vue'
 import { Song } from '@/stores/interface'
+import { mapSonicTrackToRecommendSong } from '@/api/recommend'
+import { mapToStoreSong } from '@/composables/usePlayActions'
 import { useAudio } from '@/composables/useAudio'
 import { useSearchSuggestions } from '@/composables/useSearchSuggestions'
 import { useGlobalStore } from '@/stores/modules/global'
@@ -16,10 +18,10 @@ import MobileSearchError from '@/components/Search/MobileSearchError.vue'
 import 'swiper/css'
 import 'swiper/css/effect-creative'
 import {
+  transformSongs,
   transformSearchSongs,
   transformSearchPlaylists,
   transformSearchMVs,
-  normalizeDurationMs,
   type SongData,
   type PlaylistData,
   type MVData,
@@ -202,7 +204,14 @@ const syncQueryToUrl = (term: string) => {
 let suppressPagingFetch = false
 let searchAbort: AbortController | null = null
 let searchGeneration = 0
-const resetResults = () => {
+let submittedQuery = ''
+const loadedTabs = reactive(new Set<SearchTab>())
+const resetResults = (term = '') => {
+  submittedQuery = term
+  searchAbort?.abort()
+  searchGeneration++
+  state.loading = false
+  loadedTabs.clear()
   suppressPagingFetch = true
   searchErrors.song = ''
   searchErrors.playlist = ''
@@ -229,20 +238,12 @@ const runSearch = async (keyword: string) => {
   state.suggestVisible = false
   globalStore.addSearchHistory(term)
   syncQueryToUrl(term)
-  resetResults()
-  await searchAll()
+  resetResults(term)
+  await searchActiveTab()
 }
 
 const fetchSongs = async (signal: AbortSignal, generation: number, nocache: boolean) => {
-  const term = state.q.trim()
-  if (!term) {
-    if (generation === searchGeneration) {
-      state.songs = []
-      state.songTotal = 0
-    }
-    return
-  }
-
+  const term = submittedQuery
   let lastError: '' | SearchErrorKind = ''
   // 1. 优先调用 Sonic 统一多源 SHA 聚合与音质分级搜索网关
   try {
@@ -258,32 +259,7 @@ const fetchSongs = async (signal: AbortSignal, generation: number, nocache: bool
     checkSearchPayload(sonicRes)
     const tracks = Array.isArray(sonicRes?.data?.tracks) ? sonicRes.data.tracks : []
     if (tracks.length > 0) {
-      state.songs = tracks.map((t: any) => ({
-        id: t.platformId || t.id,
-        name: t.title || t.name,
-        artist: t.artist,
-        // 保留真实歌手 ID；缺失时留空，由列表降级为纯文本展示
-        artistId: t.artistId ?? undefined,
-        artists: t.artistId ? [{ id: t.artistId, name: t.artist || '' }] : undefined,
-        album: t.album || '',
-        albumId: 0,
-        cover: formatCoverUrl(t.cover || t.coverUrl || t.artistPic || '', { size: 300, artist: t.artist }),
-        duration: normalizeDurationMs(t.duration),
-        dt: normalizeDurationMs(t.duration),
-        url: t.streamUrl || `/api/music/stream?id=${encodeURIComponent(t.platformId || t.id)}&title=${encodeURIComponent(t.title || '')}&artist=${encodeURIComponent(t.artist || '')}`,
-        sha: t.sha || '',
-        qualityBadge: t.qualityBadge || undefined,
-        qualities: t.qualities || [],
-        sources: t.sources || [],
-        streamType: t.streamType || (t.platform === 'netease' && t.isVip ? 'trial' : undefined),
-        trialDuration: t.trialDuration,
-        resolvedSource: t.resolvedSource,
-        resolvedId: t.resolvedId,
-        resolvedPlatformId: t.resolvedPlatformId,
-        resolvedTitle: t.resolvedTitle,
-        resolvedArtist: t.resolvedArtist,
-        liked: false,
-      }))
+      state.songs = tracks.map(mapSonicTrackToRecommendSong)
       state.songTotal = sonicRes?.data?.total || tracks.length
       return
     }
@@ -319,10 +295,9 @@ const fetchSongs = async (signal: AbortSignal, generation: number, nocache: bool
 }
 
 const fetchPlaylists = async (signal: AbortSignal, generation: number) => {
-  if (!state.q.trim()) return
   try {
     const res = await cloudSearch({
-      keywords: state.q,
+      keywords: submittedQuery,
       type: 1000,
       limit: state.playlistPageSize,
       offset: (state.playlistPage - 1) * state.playlistPageSize,
@@ -341,10 +316,9 @@ const fetchPlaylists = async (signal: AbortSignal, generation: number) => {
 }
 
 const fetchMVs = async (signal: AbortSignal, generation: number) => {
-  if (!state.q.trim()) return
   try {
     const res = await cloudSearch({
-      keywords: state.q,
+      keywords: submittedQuery,
       type: 1004,
       limit: state.mvPageSize,
       offset: (state.mvPage - 1) * state.mvPageSize,
@@ -362,43 +336,40 @@ const fetchMVs = async (signal: AbortSignal, generation: number) => {
   }
 }
 
-const searchAll = async (nocache = false) => {
-  if (!state.q.trim()) {
-    searchAbort?.abort()
-    searchGeneration += 1
+// 只等待当前标签的接口；切回已加载的结果时不重复请求，也不丢掉滚动位置。
+const searchActiveTab = async (nocache = false) => {
+  const active = state.tab
+  searchAbort?.abort()
+  const generation = ++searchGeneration
+  if (!submittedQuery || (!nocache && loadedTabs.has(active))) {
     state.loading = false
     return
   }
-  searchAbort?.abort()
   const controller = new AbortController()
   searchAbort = controller
-  const generation = ++searchGeneration
-  searchErrors.song = ''
-  searchErrors.playlist = ''
-  searchErrors.mv = ''
-  state.hasSearched = true
+  loadedTabs.delete(active)
+  searchErrors[active] = ''
   state.loading = true
   try {
-    await Promise.all([
-      fetchSongs(controller.signal, generation, nocache),
-      fetchPlaylists(controller.signal, generation),
-      fetchMVs(controller.signal, generation),
-    ])
+    const fetchTab = { song: fetchSongs, playlist: fetchPlaylists, mv: fetchMVs }[active]
+    await fetchTab(controller.signal, generation, nocache)
+    if (generation === searchGeneration && !controller.signal.aborted) loadedTabs.add(active)
   } finally {
     if (generation === searchGeneration) state.loading = false
   }
 }
 
-onMounted(async () => {
-  await fetchDefault()
+onMounted(() => {
   const initial = String(route.query.q || '').trim()
   if (initial) {
     state.q = initial
     state.hasSearched = true
     globalStore.addSearchHistory(initial)
-    await searchAll()
+    resetResults(initial)
+    void searchActiveTab()
   } else {
-    fetchHot()
+    void fetchDefault()
+    void fetchHot()
   }
   document.addEventListener('click', handleDocClick)
 })
@@ -408,9 +379,9 @@ watch(
   () => route.query.q,
   async raw => {
     const next = String(raw || '').trim()
-    if (next === state.q.trim()) return
+    if (next === submittedQuery) return
     state.suggestVisible = false
-    resetResults()
+    resetResults(next)
     if (next) {
       state.q = next
       state.hasSearched = true
@@ -418,7 +389,7 @@ watch(
       if (matched.length > 0) {
         selectedTags.value = matched
       }
-      await searchAll()
+      await searchActiveTab()
     } else {
       if (selectedTags.value.length > 0) {
         state.q = selectedTagQuery.value
@@ -431,32 +402,17 @@ watch(
   }
 )
 
-watch(
-  () => state.songPage,
-  () => {
-    if (state.hasSearched && !suppressPagingFetch) searchAll()
-  }
-)
-watch(
-  () => state.playlistPage,
-  () => {
-    if (state.hasSearched && !suppressPagingFetch) searchAll()
-  }
-)
-watch(
-  () => state.mvPage,
-  () => {
-    if (state.hasSearched && !suppressPagingFetch) searchAll()
-  }
-)
+watch([songPage, playlistPage, mvPage], () => {
+  if (!state.hasSearched || suppressPagingFetch) return
+  loadedTabs.delete(state.tab)
+  void searchActiveTab()
+})
 
 const handleSuggestClick = (s: string) => {
   if (suggest.value.includes(s)) runSearch(s)
 }
 
 const clearQuery = () => {
-  searchAbort?.abort()
-  searchGeneration += 1
   state.q = ''
   selectedTags.value = []
   state.suggestVisible = false
@@ -490,28 +446,6 @@ onUnmounted(() => {
   document.removeEventListener('click', handleDocClick)
 })
 
-const mapToStoreSong = (s: SongData): Song => ({
-  id: s.id,
-  name: s.name,
-  artist: s.artist,
-  album: s.album,
-  duration: s.duration,
-  cover: s.cover,
-  url: s.url,
-  streamUrl: s.streamUrl,
-  qualities: s.qualities,
-  sources: s.sources,
-  sha: s.sha,
-  streamType: s.streamType,
-  trialDuration: s.trialDuration,
-  qualityBadge: s.qualityBadge,
-  resolvedSource: (s as any).resolvedSource,
-  resolvedId: (s as any).resolvedId,
-  resolvedPlatformId: (s as any).resolvedPlatformId,
-  resolvedTitle: (s as any).resolvedTitle,
-  resolvedArtist: (s as any).resolvedArtist,
-})
-
 const playAllSongs = () => {
   if (!state.songs.length) return
   const list: Song[] = state.songs.map(mapToStoreSong)
@@ -539,7 +473,7 @@ const playPlaylistCard = async (p: PlaylistData) => {
   try {
     const res: any = await playlistTrackAll({ id: p.id, limit: 100 }, request.signal)
     if (request.signal.aborted || !ownsPlayback()) return
-    const list: Song[] = (res?.songs || []).map(mapToStoreSong)
+    const list: Song[] = transformSongs(res as Record<string, unknown>, 100).map(mapToStoreSong)
     if (!list.length) {
       useToastStore().show({ message: t('common.loadFailed'), type: 'error' })
       return
@@ -576,8 +510,10 @@ const onSlideChange = (swiper: any) => {
 watch(
   () => state.tab,
   val => {
+    if (!state.hasSearched) return
+    void searchActiveTab()
     const index = tabs.value.findIndex(t => t.key === val)
-    if (index >= 0 && swiperInstance.value) {
+    if (index >= 0 && swiperInstance.value && !swiperInstance.value.destroyed && swiperInstance.value.activeIndex !== index) {
       swiperInstance.value.slideTo(index)
     }
   }
@@ -819,12 +755,7 @@ watch(
     </div>
 
     <div v-else class="flex-1 overflow-hidden">
-      <div v-if="loading" class="h-full overflow-auto px-4 py-6">
-        <PageSkeleton :sections="['list']" :list-count="10" />
-      </div>
-
       <swiper
-        v-else
         class="h-full w-full"
         :initial-slide="tabs.findIndex(item => item.key === tab)"
         :modules="[EffectCreative]"
@@ -835,8 +766,9 @@ watch(
         @slideChange="onSlideChange"
       >
         <!-- Songs Slide -->
-        <swiper-slide>
-          <div class="h-full min-h-11 w-full space-y-3 overflow-auto px-4 pb-6" tabindex="0">
+        <swiper-slide :inert="tab !== 'song'">
+          <PageSkeleton v-if="loading && tab === 'song'" class="px-4 py-6" :sections="['list']" :list-count="10" />
+          <div v-else-if="loadedTabs.has('song')" class="h-full min-h-11 w-full space-y-3 overflow-auto px-4 pb-6" tabindex="0">
             <div v-if="songs.length > 0" class="search-results-summary flex items-center justify-between py-2">
               <p class="info-text text-xs">
                 {{ t('search.result', { count: songTotal }) }}
@@ -853,7 +785,7 @@ watch(
               </Button>
             </div>
 
-            <MobileSearchError v-if="searchErrors.song" :kind="searchErrors.song" @retry="searchAll(true)" />
+            <MobileSearchError v-if="tab === 'song' && searchErrors.song" :kind="searchErrors.song" @retry="searchActiveTab(true)" />
             <div
               v-else-if="hasSearched && songs.length === 0"
               class="empty-state flex flex-col items-center py-16"
@@ -881,15 +813,16 @@ watch(
         </swiper-slide>
 
         <!-- Playlists Slide -->
-        <swiper-slide>
-          <div class="h-full min-h-11 w-full space-y-3 overflow-auto px-4 pb-6" tabindex="0">
+        <swiper-slide :inert="tab !== 'playlist'">
+          <PageSkeleton v-if="loading && tab === 'playlist'" class="px-4 py-6" :sections="['list']" :list-count="10" />
+          <div v-else-if="loadedTabs.has('playlist')" class="h-full min-h-11 w-full space-y-3 overflow-auto px-4 pb-6" tabindex="0">
             <div v-if="playlists.length > 0" class="py-2">
               <p class="info-text text-xs">
                 {{ t('search.result', { count: playlistTotal }) }}
               </p>
             </div>
 
-            <MobileSearchError v-if="searchErrors.playlist" :kind="searchErrors.playlist" @retry="searchAll()" />
+            <MobileSearchError v-if="tab === 'playlist' && searchErrors.playlist" :kind="searchErrors.playlist" @retry="searchActiveTab(true)" />
             <div
               v-else-if="hasSearched && playlists.length === 0"
               class="empty-state flex flex-col items-center py-16"
@@ -932,7 +865,7 @@ watch(
                     ></span>
                   </div>
                 </div>
-                <p class="playlist-name line-clamp-2 px-1 text-[13px] leading-snug font-medium">
+                <p class="playlist-name break-words whitespace-normal px-1 text-[13px] leading-snug font-medium">
                   {{ p.name }}
                 </p>
               </router-link>
@@ -948,15 +881,16 @@ watch(
         </swiper-slide>
 
         <!-- MVs Slide -->
-        <swiper-slide>
-          <div class="h-full min-h-11 w-full space-y-3 overflow-auto px-4 pb-6" tabindex="0">
+        <swiper-slide :inert="tab !== 'mv'">
+          <PageSkeleton v-if="loading && tab === 'mv'" class="px-4 py-6" :sections="['list']" :list-count="10" />
+          <div v-else-if="loadedTabs.has('mv')" class="h-full min-h-11 w-full space-y-3 overflow-auto px-4 pb-6" tabindex="0">
             <div v-if="mvs.length > 0" class="py-2">
               <p class="info-text text-xs">
                 {{ t('search.result', { count: mvTotal }) }}
               </p>
             </div>
 
-            <MobileSearchError v-if="searchErrors.mv" :kind="searchErrors.mv" @retry="searchAll()" />
+            <MobileSearchError v-if="tab === 'mv' && searchErrors.mv" :kind="searchErrors.mv" @retry="searchActiveTab(true)" />
             <div
               v-else-if="hasSearched && mvs.length === 0"
               class="empty-state flex flex-col items-center py-16"
@@ -987,8 +921,8 @@ watch(
                     <span class="icon-[mdi--play] text-primary h-7 w-7"></span>
                   </div>
                   <div class="absolute right-0 bottom-0 left-0 p-3">
-                    <p class="mv-title text-primary truncate text-sm font-semibold">{{ m.name }}</p>
-                    <p class="mv-artist text-primary/70 mt-0.5 truncate text-xs">{{ m.artist }}</p>
+                    <p class="mv-title text-primary break-words whitespace-normal text-sm font-semibold">{{ m.name }}</p>
+                    <p class="mv-artist text-primary/70 mt-0.5 break-words whitespace-normal text-xs">{{ m.artist }}</p>
                   </div>
                   <div
                     class="bg-overlay/50 text-primary/90 absolute top-2 left-2 flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium backdrop-blur-md"

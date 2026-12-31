@@ -1,6 +1,6 @@
 import { handleOptions } from '../../_lib/http';
 import { fetchMusicProvider } from '../../_lib/music';
-import { getSonicConfig } from '../../_lib/sonic/config';
+import { getSonicConfig, ncmRealIpParam } from '../../_lib/sonic/config';
 import {
   callNeteaseLinuxApi,
   resolveKugouCoverUrl,
@@ -249,7 +249,7 @@ export async function onRequest({ request, env }: { request: Request; env: AppEn
     if (cfg.ncmApiUrl) {
       try {
         const aRes = await fetch(
-          `${cfg.ncmApiUrl}/cloudsearch?keywords=${encodeURIComponent(cleanArtist)}&type=100&limit=1&realIP=${encodeURIComponent(cfg.realIp)}`,
+          `${cfg.ncmApiUrl}/cloudsearch?keywords=${encodeURIComponent(cleanArtist)}&type=100&limit=1${ncmRealIpParam(cfg.realIp)}`,
           { signal: AbortSignal.timeout(4000) },
         );
         if (aRes.ok) {

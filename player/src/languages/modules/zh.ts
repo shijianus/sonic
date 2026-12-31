@@ -435,8 +435,11 @@ export default {
     trialEnded: '当前曲目为试听片段，已播放完毕',
     switchedToFull: '已为您自动切换至 {source} 完整音源',
     playbackError: {
+      localRead: '暂时无法读取本地文件，请重试',
       network: '网络连接异常，请检查网络后重试',
       source: '音源不可用，换一首试试',
+      gateway: '音乐接口未返回音频，请检查网关配置',
+      blocked: '浏览器阻止了播放，请点击重试',
       copyright: '该歌曲受版权限制，暂时无法播放',
       rateLimited: '音乐服务繁忙（请求过于频繁），请稍后重试',
       degraded: '服务暂时降级，请稍后重试',

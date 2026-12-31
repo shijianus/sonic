@@ -331,7 +331,8 @@ async function searchNexusWithinBudget(
 
     const origPlat = track.platform || track.source || 'netease';
     const canonicalId = track.platformId || track.id;
-    const qParams = `id=${encodeURIComponent(canonicalId)}&source=${encodeURIComponent(origPlat)}&title=${encodeURIComponent(track.title || '')}&artist=${encodeURIComponent(track.artist || '')}`;
+    const qParams = `id=${encodeURIComponent(canonicalId)}&source=${encodeURIComponent(origPlat)}&title=${encodeURIComponent(track.title || '')}&artist=${encodeURIComponent(track.artist || '')}` +
+      (Number.isFinite(trackDur) && trackDur > 0 ? `&duration=${Math.round(trackDur)}` : '');
 
     if (existingCluster) {
       existingCluster.occurrenceCount += 1;

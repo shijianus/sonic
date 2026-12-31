@@ -91,6 +91,11 @@ function isPlainHttpLocalhost(raw: string): boolean {
   }
 }
 
+/** Only add an operator-configured egress address to an existing sidecar query. */
+export function ncmRealIpParam(realIp: string): string {
+  return realIp ? `&realIP=${encodeURIComponent(realIp)}` : '';
+}
+
 export function getSonicConfig(env?: AppEnv): SonicConfig {
   const e = (env || {}) as Record<string, any>;
   const runtime = e.SONIC_RUNTIME === 'linux-engine' ? 'linux-engine' : 'cf-pages';
@@ -111,7 +116,7 @@ export function getSonicConfig(env?: AppEnv): SonicConfig {
     engineSecret: e.SONIC_ENGINE_SECRET ? String(e.SONIC_ENGINE_SECRET) : undefined,
     // Do not allow sidecar NCM calls when NetEase source is disabled by licensing policy
     ncmApiUrl: contentFlags.enableNetease ? ncmApiUrl : undefined,
-    realIp: e.SONIC_REAL_IP ? String(e.SONIC_REAL_IP).trim() : '203.0.113.10',
+    realIp: String(e.SONIC_REAL_IP || '').trim(),
     upstreamLyriva: normalizeUpstream(e.SONIC_UPSTREAM_LYRIVA, 'https://api.lyriva.xyz'),
     upstreamGdstudio: normalizeUpstream(
       e.SONIC_UPSTREAM_GDSTUDIO || e.MUSIC_API_BASE,

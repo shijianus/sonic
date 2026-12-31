@@ -3,14 +3,13 @@
  * 核心模块：管理音频播放、播放列表、播放模式、音量等全部播放器状态
  */
 import { defineStore } from 'pinia'
-import { songUrlV1 } from '@/api'
 import type { SonicEventPayload } from '@/api/recommend'
 import { Song, PlayMode, AudioStoreState } from '../interface'
 import { useSettingsStore } from './settings'
 import { useToastStore } from './toast'
 import i18n from '@/languages'
 import { downloadedMusicDB, localMusicDB } from '@/utils/indexedDB'
-import { musicStreamUrl, songSourceCandidates, songPlaybackSource, songSourcePair, streamSourcePair } from '@/utils/audioUtils'
+import { musicStreamUrl, normalizeGatewayQuality, requiresFullStream, samePlaybackSong, songPlaybackKey, songSourceCandidates, songPlaybackSource, songSourcePair, streamSourcePair } from '@/utils/audioUtils'
 import { inspectGatewayHeaders, markStreamFailure, gatewayHealth } from '@/utils/gatewayHealth'
 import { sonicBlogBridge } from '@/utils/sonicBlogBridge'
 import { ListeningCoverage } from '@/utils/listeningCoverage'
@@ -54,15 +53,14 @@ export const classifyPlaybackError = (error?: MediaError | Error | null): Playba
   const mediaError = error as MediaError | null
   if (mediaError && typeof mediaError.code === 'number') {
     if (mediaError.code === 2) return 'network'
-    if (mediaError.code === 3) return 'source'
-    // 媒体源不受支持/被拒绝：非本地源优先按版权受限提示
-    if (mediaError.code === 4) return 'copyright'
+    // MEDIA_ERR_SRC_NOT_SUPPORTED also covers invalid MIME types and undecodable audio.
+    if (mediaError.code === 3 || mediaError.code === 4) return 'source'
   }
   const msg = String((error as Error | null)?.message || '').toLowerCase()
   if (msg.includes('network') || msg.includes('fetch') || msg.includes('timeout') || msg.includes('offline')) {
     return 'network'
   }
-  if (msg.includes('403') || msg.includes('404') || msg.includes('copyright') || msg.includes('版权')) {
+  if (msg.includes('403') || msg.includes('copyright') || msg.includes('版权')) {
     return 'copyright'
   }
   return 'source'
@@ -79,14 +77,23 @@ interface QualitySwitch {
   resumePlayback: boolean
 }
 let activeQualitySwitch: QualitySwitch | null = null
-/** 本次页面会话内已重新生成的 Blob URL，避免重复读取 IndexedDB */
-const restoredBlobUrls = new Set<string>()
+/** 只保留当前文件，队列中的旧地址在再次播放时按 ID 恢复。 */
+let restoredBlobUrl: string | undefined
+function releaseRestoredBlob() {
+  if (!restoredBlobUrl) return
+  URL.revokeObjectURL(restoredBlobUrl)
+  restoredBlobUrl = undefined
+}
 /** 播放操作代次：新的切歌/重试会使旧的异步结果失效 */
 let playbackGeneration = 0
 let deferredPlaybackIntent: symbol | undefined
+let localRead: AbortController | undefined
 const metadataControllers = new Set<AbortController>()
 const advancePlaybackGeneration = () => {
   playbackGeneration += 1
+  localRead?.abort()
+  clearStartupWatchdog()
+  songUrlRequestVersions.clear()
   deferredPlaybackIntent = undefined
   const cancelledQualitySwitch = activeQualitySwitch
   activeQualitySwitch = null
@@ -106,18 +113,34 @@ const clearStartupWatchdog = () => {
   }
 }
 
-const armStartupWatchdog = (onTimeout: () => void) => {
+let startupDeadline = 0
+const armStartupWatchdog = (onTimeout: () => void, timeoutMs: number) => {
   clearStartupWatchdog()
   startupWatchdog = setTimeout(() => {
     startupWatchdog = null
     onTimeout()
-  }, STARTUP_WATCHDOG_MS)
+  }, timeoutMs)
 }
 /** 同一首歌曲、同一来源的播放地址请求共享结果，避免切歌预加载重复请求 */
 const pendingUrlRequests = new Map<string, { promise: Promise<string>; generation: number; version: number }>()
 const songUrlRequestVersions = new Map<string, number>()
 const streamMetadataProbes = new WeakMap<Song, { url: string; generation: number; promise: Promise<void> }>()
-const songPlaybackKey = (song: Song) => JSON.stringify([song.id, song.source || song.platform || song.sources?.[0]?.platform || ''])
+// 旧调用可继续传 ID；列表操作传完整曲目，避免命中同编号的其他音源。
+const queueIndex = (songs: Song[], target: Song | Song['id']) => songs.findIndex(song =>
+  typeof target === 'object' ? samePlaybackSong(song, target) : song.id === target
+)
+
+// 保留站内直接托管的音频；外站地址仍需由同源网关解析。
+function isHostedAudio(value?: string): boolean {
+  if (!value) return false
+  try {
+    const url = new URL(value, window.location.href)
+    return url.origin === window.location.origin && !url.pathname.startsWith('/api/') &&
+      /\.(?:mp3|m4a|aac|flac|ogg|opus|wav|webm)$/i.test(url.pathname)
+  } catch {
+    return false
+  }
+}
 
 function listeningFor(song: Song | null, audio: HTMLAudioElement | null): ListeningSession | null {
   if (!song || song.isLocal || !audio || !listeningSession) return null
@@ -137,15 +160,17 @@ function bindListeningSource(song: Song | null, audio: HTMLAudioElement) {
 }
 /** 仅对已验证来源进行有限次数的重试，绝不猜测跨平台 ID */
 const MAX_SOURCE_RETRIES = 4
-const songSourceAttemptMap = new Map<string, number>()
-const sourceRetryLimit = (song: Song) => Math.min(MAX_SOURCE_RETRIES, Math.max(3, songSourceCandidates(song).length + 1))
-/** 媒体错误监听器最近一次上报的歌曲与时间，避免 play() 拒绝后重复上报、互相覆盖 */
-let lastMediaErrorReport: { songId: string | number | null; at: number } | null = null
+const sourceRetryLimit = (song: Song) => {
+  const count = songSourceCandidates(song).length
+  // 单源只刷新一次，多源不回到已经失败的平台。
+  return count === 1 ? 1 : Math.max(0, Math.min(MAX_SOURCE_RETRIES, count - 1))
+}
+/** 同一次媒体错误还会拒绝 play()，只由媒体监听器负责换源和诊断。 */
+let mediaFailureGeneration = -1
+let gatewayFailure: { generation: number; url: string; status: number; headers: Headers } | undefined
 
-const mediaErrorAlreadyReported = (songId: string | number | null): boolean =>
-  !!lastMediaErrorReport &&
-  String(lastMediaErrorReport.songId) === String(songId) &&
-  Date.now() - lastMediaErrorReport.at < 2000
+const invalidGatewayResponse = ({ status, headers }: Pick<Response, 'status' | 'headers'>) =>
+  status === 401 || (status === 200 && /text\/html|application\/json/i.test(headers.get('content-type') || ''))
 
 /** 获取 Audio 单例（懒初始化） */
 const getAudioSingleton = (): HTMLAudioElement => {
@@ -203,6 +228,7 @@ export const useAudioStore = defineStore('audio', {
       isPaused: false,
       // 是否正在加载
       isLoading: false,
+      sourceRetries: 0,
       // 当前播放的歌曲
       currentSong: null,
       // 当前歌曲在播放列表中的索引
@@ -291,13 +317,9 @@ export const useAudioStore = defineStore('audio', {
               : 0
           this.audio.currentIndex = index
           this.audio.currentSong = this.audio.playlist[index]
+          // 恢复队列不设置网络 src，浏览器即使不调用 load() 也可能预取并触发错误重试。
           if (this._isStaleBlobUrl(this.audio.currentSong)) {
-            // 页面刷新后 blob: URL 失效，异步从 IndexedDB 重建，避免先加载坏源
             this.restoreCurrentSongSource()
-          } else {
-            // 仅设置源，不主动 load：避免恢复历史歌曲时自动请求并弹出播放错误
-            this.audio.audio.src = (this.audio.currentSong && this.audio.currentSong.url) || ''
-            bindListeningSource(this.audio.currentSong, this.audio.audio)
           }
         }
       }
@@ -305,58 +327,84 @@ export const useAudioStore = defineStore('audio', {
 
     /** blob: URL 仅在创建它的页面会话内有效；未重建过的视为失效 */
     _isStaleBlobUrl(song?: Song | null): boolean {
-      return Boolean(
-        song?.url?.startsWith('blob:') && !restoredBlobUrls.has(song.url)
-      )
+      return Boolean(song && (
+        (song.isLocal && !song.url) ||
+        (song.url?.startsWith('blob:') && restoredBlobUrl !== song.url)
+      ))
     },
 
     /** 按歌曲 id 从下载库/本地音乐库取回原始 Blob */
     async _findBlobForSong(song: Song): Promise<Blob | null> {
-      if (typeof indexedDB === 'undefined') return null
+      if (typeof indexedDB === 'undefined') throw new Error('Local storage unavailable')
       const id = String(song.id)
+      let downloadFailed = false
       try {
-        const downloaded = await downloadedMusicDB.getAll()
-        const match = downloaded.find(item => String(item.id) === id)
-        if (match?.file) return match.file
-      } catch {}
-      try {
-        const local = await localMusicDB.getAll()
-        const match = local.find(item => String(item.id) === id)
-        if (match?.file) return match.file
-      } catch {}
-      return null
+        const downloaded = await downloadedMusicDB.get(song.id)
+        if (downloaded?.file) return downloaded.file
+        // 旧版本下载记录的键可能是数字，持久化队列中的同一个 ID 则是字符串。
+        if (String(Number(id)) === id && Number.isSafeInteger(Number(id))) {
+          const alternate = await downloadedMusicDB.get(typeof song.id === 'number' ? id : Number(id))
+          if (alternate?.file) return alternate.file
+        }
+      } catch {
+        downloadFailed = true
+      }
+      const local = await localMusicDB.get(id)
+      if (!local?.file && downloadFailed) throw new Error('Download storage unavailable')
+      return local?.file ?? null
     },
 
-    /** 为失效的本地/下载歌曲重新创建 Blob URL；失败时清理当前歌曲并提示 */
+    /** 只有确认文件不存在才从队列移除；超时和临时读取错误允许原地重试。 */
     async _restoreBlobUrlForSong(song: Song): Promise<boolean> {
       if (!this._isStaleBlobUrl(song)) return true
-      const blob = await this._findBlobForSong(song)
-      if (!blob) {
-        this._handleMissingLocalFile(song)
+      const generation = playbackGeneration
+      const previousUrl = song.url
+      localRead?.abort()
+      const controller = new AbortController()
+      localRead = controller
+      const timer = setTimeout(() => controller.abort(), STARTUP_WATCHDOG_MS)
+      try {
+        const cancelled = new Promise<never>((_, reject) => {
+          controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true })
+        })
+        const blob = await Promise.race([this._findBlobForSong(song), cancelled])
+        if (generation !== playbackGeneration || controller.signal.aborted || song.url !== previousUrl) return false
+        if (!blob) {
+          this._handleMissingLocalFile(song)
+          return false
+        }
+        const newUrl = URL.createObjectURL(blob)
+        const matches = (item: Song) => item.url === previousUrl && String(item.id) === String(song.id) &&
+          (!!previousUrl || item.isLocal)
+        for (const item of [this.audio.currentSong, ...this.audio.playlist, ...this.audio.originalPlaylist, song]) {
+          if (item && matches(item)) {
+            item.url = newUrl
+            item.isLocal = true
+          }
+        }
+        releaseRestoredBlob()
+        restoredBlobUrl = newUrl
+        return true
+      } catch {
+        if (generation === playbackGeneration && localRead === controller && this.audio.isLoading) {
+          this._reportPlaybackError(null, i18n.global.t('player.playbackError.localRead'))
+        }
         return false
+      } finally {
+        clearTimeout(timer)
+        if (localRead === controller) localRead = undefined
       }
-      const newUrl = URL.createObjectURL(blob)
-      song.url = newUrl
-      const idx = this.audio.playlist.findIndex((item: Song) => String(item.id) === String(song.id))
-      if (idx !== -1) {
-        this.audio.playlist[idx].url = newUrl
-        this.audio.playlist[idx].isLocal = true
-      }
-      if (this.audio.currentSong && String(this.audio.currentSong.id) === String(song.id)) {
-        this.audio.currentSong.url = newUrl
-      }
-      restoredBlobUrls.add(newUrl)
-      return true
     },
 
     /** 恢复持久化的当前歌曲；blob 源失效时重建，取不到则清除 */
     async restoreCurrentSongSource() {
       const song = this.audio.currentSong
-      if (!song || !song.url?.startsWith('blob:')) return
+      if (!song || !this._isStaleBlobUrl(song)) return
+      const generation = playbackGeneration
       const restored = await this._restoreBlobUrlForSong(song)
-      if (!restored) return
-      if (this.audio.audio && this.audio.currentSong && this.audio.currentSong.url) {
-        this.audio.audio.src = this.audio.currentSong.url
+      if (!restored || generation !== playbackGeneration || this.audio.currentSong !== song) return
+      if (this.audio.audio && song.url) {
+        this.audio.audio.src = song.url
         this.audio.audio.load()
       }
     },
@@ -370,14 +418,14 @@ export const useAudioStore = defineStore('audio', {
         this.audio.audio.removeAttribute('src')
         this.audio.audio.load()
       }
-      const idx = this.audio.playlist.findIndex((item: Song) => String(item.id) === String(song.id))
+      const idx = queueIndex(this.audio.playlist, song)
       if (idx !== -1) {
         this.audio.playlist.splice(idx, 1)
-        if (idx < this.audio.currentIndex) {
-          this.audio.currentIndex -= 1
-        }
+        if (idx < this.audio.currentIndex) this.audio.currentIndex -= 1
       }
-      if (this.audio.currentSong && String(this.audio.currentSong.id) === String(song.id)) {
+      const originalIndex = queueIndex(this.audio.originalPlaylist, song)
+      if (originalIndex !== -1) this.audio.originalPlaylist.splice(originalIndex, 1)
+      if (samePlaybackSong(song, this.audio.currentSong)) {
         this.audio.currentSong = null
         this.audio.currentIndex = -1
       }
@@ -395,10 +443,9 @@ export const useAudioStore = defineStore('audio', {
 
       const audio = this.audio.audio
 
-      // 播放开始
+      // play 仅代表浏览器收到了请求，真正起播以 playing 为准。
       audio.addEventListener('play', () => {
-        if (activeQualitySwitch && !activeQualitySwitch.resumePlayback) return
-        this.audio.isPlaying = true
+        if (audio.paused || (activeQualitySwitch && !activeQualitySwitch.resumePlayback)) return
         this.audio.isPaused = false
         this.audio.error = null
         this._dismissPlaybackErrorToast()
@@ -412,8 +459,8 @@ export const useAudioStore = defineStore('audio', {
 
       // 播放暂停
       audio.addEventListener('pause', () => {
-        // waiting 导致的暂停不更新状态，等待自动恢复
-        if (!this.audio._isWaiting) {
+        // 切歌时旧 src 的 pause 可能排在新 play() 之后。
+        if (audio.paused && !audio.error && !this.audio._isWaiting) {
           this.audio.isPlaying = false
           this.audio.isPaused = true
           clearStartupWatchdog()
@@ -436,28 +483,40 @@ export const useAudioStore = defineStore('audio', {
         this.handleSongEnd()
       })
 
-      // 加载开始
       audio.addEventListener('loadstart', () => {
-        this.audio.isLoading = true
+        if (!audio.paused) this.audio.isLoading = true
       })
 
-      // 可以播放
+      // 等媒体 GET 收到可解码的数据再取元信息，避免 HEAD 抢先触发第二次上游解析。
+      audio.addEventListener('loadedmetadata', () => {
+        const song = this.audio.currentSong
+        if (!activeQualitySwitch && song && musicStreamUrl(song.url)?.href === audio.src) {
+          void this._probeStreamMetadata(song)
+        }
+      })
+
       audio.addEventListener('canplay', () => {
-        clearStartupWatchdog()
-        if (!activeQualitySwitch) this.audio.isLoading = false
         this.audio.duration = audio.duration || 0
       })
 
-      // 缓冲等待：网络慢或缓冲不足时触发
-      audio.addEventListener('waiting', () => {
+      // 起播、拖动进度和续播都可能耗尽缓冲。重复事件不能无限推迟截止时间。
+      const onBuffering = () => {
+        const song = this.audio.currentSong
+        if (!song || activeQualitySwitch || audio.paused || audio.ended || audio.readyState >= 3) return
         this.audio._isWaiting = true
         this.audio.isLoading = true
-      })
+        if (startupWatchdog === null) this._armStartupWatchdog(playbackGeneration, song.id)
+      }
+      audio.addEventListener('waiting', onBuffering)
+      audio.addEventListener('stalled', onBuffering)
 
       // 实际开始播放（缓冲恢复后也会触发）
       audio.addEventListener('playing', () => {
         if (activeQualitySwitch && !activeQualitySwitch.resumePlayback) return
         clearStartupWatchdog()
+        startupDeadline = 0
+        gatewayFailure = undefined
+        // playing 可能只播放了一个缓冲片段，不能重置这次选曲的重试上限。
         this.audio._isWaiting = false
         if (!activeQualitySwitch) this.audio.isLoading = false
         this.audio.isPlaying = true
@@ -491,11 +550,6 @@ export const useAudioStore = defineStore('audio', {
             },
           })
         }
-      })
-
-      // 网络数据获取停滞
-      audio.addEventListener('stalled', () => {
-        console.warn('Audio stalled: 网络数据获取停滞')
       })
 
       // 时间更新
@@ -541,89 +595,61 @@ export const useAudioStore = defineStore('audio', {
         this.audio.isMuted = audio.muted
       })
 
-      // 错误处理（优先自动换源重试，借鉴 YesPlayMusic / UnblockNeteaseMusic 换源兜底机制）
-      audio.addEventListener('error', async (e: any) => {
-        // 切歌时浏览器会中断上一音源加载并上报 abort，不代表当前歌曲失败
-        if (audio.error?.code === 1 /* MEDIA_ERR_ABORTED */ || activeQualitySwitch) return
-        this.audio.isLoading = false
+      // 浏览器也会拒绝同一次 play()，换源和 HTTP 诊断只在这里执行一次。
+      audio.addEventListener('error', async () => {
+        if (!audio.error || audio.error.code === 1 || activeQualitySwitch) return
+        const song = this.audio.currentSong
+        const failedSrc = audio.currentSrc || audio.src
+        if (!song || !failedSrc || (this.audio.isPaused && !this.audio.isLoading)) return
+        if (song.url && new URL(song.url, window.location.href).href !== audio.src) return
+        const generation = playbackGeneration
+        mediaFailureGeneration = generation
         this.audio.isPlaying = false
-        console.error('Audio error:', e)
+        this.audio._isWaiting = false
+        clearStartupWatchdog()
 
-        const failedSrc = audio.currentSrc || audio.src || ''
-        const failedSongId = this.audio.currentSong?.id ?? null
-        const failedGeneration = playbackGeneration
-        const currentSong = this.audio.currentSong
-
-        // 核心容灾：优先静默换源（Failover）轮询候选音轨或跨平台平替源，轮换穷尽前绝不轻易向用户报错！
-        const songKey = currentSong ? songPlaybackKey(currentSong) : ''
-        const currentAttempts = songSourceAttemptMap.get(songKey) || 0
-        const maxAttempts = currentSong ? sourceRetryLimit(currentSong) : 0
-
-        if (failedSongId && !currentSong?.isLocal && currentAttempts < maxAttempts) {
-          console.warn(
-            `[Audio Failover] Stream playback error on attempt ${currentAttempts + 1}/${maxAttempts} for song ${failedSongId}. Seamlessly switching to next alternative source...`
-          )
-          try {
-            await this.refreshAndReplay(true)
-            return
-          } catch (retryErr) {
-            console.warn('[Audio Failover] Retry attempt failed:', retryErr)
-          }
+        const known = gatewayFailure?.generation === generation && gatewayFailure.url === failedSrc
+          ? gatewayFailure : undefined
+        if (!song.isLocal && this.audio.sourceRetries < sourceRetryLimit(song) && (!known || (known.status !== 429 && !invalidGatewayResponse(known)))) {
+          return this.refreshAndReplay(true)
         }
 
-        // 候选源全部尝试失败后，发起诊断分析具体失败原因
-        if (failedGeneration !== playbackGeneration || this.audio.currentSong?.id !== failedSongId) return
-        let diagnosticNetworkFailure = false
-        if (failedSrc && failedSrc.includes('/api/music/stream')) {
-          let diagnosticResponse: Response | undefined
+        this.audio.isLoading = false
+        let diagnostic: Response | undefined
+        if (musicStreamUrl(failedSrc)) {
           try {
-            const diagRes = await fetch(failedSrc, {
-              method: 'GET',
+            // HEAD 不能单独决定是否可播；真实媒体失败后才复用同一地址的错误响应。
+            const result = known ?? (diagnostic = await fetch(failedSrc, {
               headers: { Range: 'bytes=0-0' },
               signal: AbortSignal.timeout(5000),
-            })
-            diagnosticResponse = diagRes
-            if (failedGeneration !== playbackGeneration || this.audio.currentSong?.id !== failedSongId) return
-            inspectGatewayHeaders(diagRes.headers)
-            if (diagRes.status === 503) {
-              const message = i18n.global.t('player.playbackError.degraded')
-              this.audio.error = message
+            }))
+            if (generation !== playbackGeneration || this.audio.currentSong !== song) return
+            inspectGatewayHeaders(result.headers)
+            let message: string | undefined
+            if (invalidGatewayResponse(result)) {
+              message = i18n.global.t('player.playbackError.gateway')
+            } else if (result.status >= 500) {
+              message = i18n.global.t('player.playbackError.degraded')
               markStreamFailure('stream-degraded-fail', message)
-              lastMediaErrorReport = { songId: failedSongId, at: Date.now() }
-              this._reportPlaybackError(e, message)
-              return
-            } else if (diagRes.status === 404) {
-              this.audio.error = '当前曲目暂无可用音源或受版权限制'
-              markStreamFailure('track-fail', this.audio.error)
-              lastMediaErrorReport = { songId: failedSongId, at: Date.now() }
-              this._reportPlaybackError(e, this.audio.error)
-              return
-            } else if (diagRes.status === 429) {
-              const message = i18n.global.t('player.playbackError.rateLimited')
-              this.audio.error = message
-              lastMediaErrorReport = { songId: failedSongId, at: Date.now() }
-              this._reportPlaybackError(e, message)
-              return
-            } else if (diagRes.status === 403) {
-              const message = i18n.global.t('player.playbackError.copyright')
-              this.audio.error = message
-              lastMediaErrorReport = { songId: failedSongId, at: Date.now() }
-              this._reportPlaybackError(e, message)
-              return
+            } else if (result.status === 404) {
+              message = i18n.global.t('player.playbackError.source')
+              markStreamFailure('track-fail', message)
+            } else if (result.status === 429) {
+              message = i18n.global.t('player.playbackError.rateLimited')
+            } else if (result.status === 403) {
+              message = i18n.global.t('player.playbackError.copyright')
             }
+            if (message) return this._reportPlaybackError(audio.error, message)
           } catch {
-            diagnosticNetworkFailure = true
+            if (generation === playbackGeneration && this.audio.currentSong === song) {
+              this._reportPlaybackError(new Error('network fetch failed'))
+            }
+            return
           } finally {
-            // Diagnosis only needs headers; never leave another media stream open.
-            void diagnosticResponse?.body?.cancel().catch(() => {})
+            void diagnostic?.body?.cancel().catch(() => {})
           }
         }
-
-        if (failedGeneration !== playbackGeneration || this.audio.currentSong?.id !== failedSongId) return
-        lastMediaErrorReport = { songId: failedSongId, at: Date.now() }
-        this._reportPlaybackError(
-          diagnosticNetworkFailure ? new Error('network fetch failed') : audio.error || e
-        )
+        this._reportPlaybackError(audio.error)
       })
       eventsBound = true
     },
@@ -638,31 +664,19 @@ export const useAudioStore = defineStore('audio', {
     /** 播放歌曲（自动获取缺失的播放地址） */
     async playSong(song?: Song, index?: number, force = false): Promise<void> {
       this.initAudio()
-      if (this.audio.error && this.audio.currentSong && !this.audio.currentSong.isLocal &&
-        (!song || songPlaybackKey(song) === songPlaybackKey(this.audio.currentSong))) {
+      const targetSong = song || this.audio.currentSong
+      if (this.audio.error && targetSong && this.audio.currentSong && !targetSong.isLocal &&
+        songPlaybackKey(targetSong) === songPlaybackKey(this.audio.currentSong)) {
         return this.retryCurrentSong()
       }
       const generation = advancePlaybackGeneration()
+      // URL resolution is separate from media startup; do not spend the first-byte
+      // budget while waiting for the source-aware gateway response.
+      startupDeadline = 0
 
-      const targetSong = song || this.audio.currentSong
-      if (targetSong && targetSong.url?.startsWith('blob:')) {
-        const restored = await this._restoreBlobUrlForSong(targetSong)
-        if (!restored || generation !== playbackGeneration) return
-      }
-
+      this.audio.sourceRetries = 0
       const prevSong = this.audio.currentSong
       const prevIndex = this.audio.currentIndex
-      // 判定是否正在切换歌曲：显式 force，或者传入了不同歌曲对象/不同索引/不同 ID/不同 URL
-      const isSwitchingSong =
-        force ||
-        !!(
-          song &&
-          (!prevSong ||
-            (index !== undefined && index !== prevIndex) ||
-            song.id !== prevSong.id ||
-            (song.url && prevSong.url && song.url !== prevSong.url))
-        )
-
       if (song && index !== undefined) {
         this.audio.currentSong = song
         this.audio.currentIndex = index
@@ -670,19 +684,33 @@ export const useAudioStore = defineStore('audio', {
 
       if (!this.audio.currentSong || !this.audio.audio) return
       const targetSongId = this.audio.currentSong.id
-
       const audio = this.audio.audio
+      // 在异步读取之前提交选曲，连续点击下一首时以新索引为准。
+      if (this._isStaleBlobUrl(this.audio.currentSong)) {
+        startupDeadline = Date.now() + STARTUP_WATCHDOG_MS
+        this.clearError()
+        this.audio.isLoading = true
+        this.audio.isPlaying = false
+        this.audio._isWaiting = false
+        this.audio.currentTime = 0
+        this.audio.duration = 0
+        listeningSession = null
+        if (audio.getAttribute('src')) {
+          audio.pause()
+          audio.removeAttribute('src')
+          audio.load()
+        }
+        const restored = await this._restoreBlobUrlForSong(this.audio.currentSong)
+        if (!restored || generation !== playbackGeneration) return
+      }
       const currentAudioSrc = audio.getAttribute('src') || audio.src
-      const resolvedTargetUrl =
-        this.audio.currentSong.url && typeof window !== 'undefined'
-          ? new URL(this.audio.currentSong.url, window.location.href).href
-          : this.audio.currentSong.url
-      const isSrcUnchanged =
-        !force &&
-        !isSwitchingSong &&
-        !!currentAudioSrc &&
-        !!this.audio.currentSong.url &&
-        (currentAudioSrc === this.audio.currentSong.url || audio.src === resolvedTargetUrl)
+      const targetUrl = this.audio.currentSong.url
+      const sameSrc = !!targetUrl && (currentAudioSrc === targetUrl || audio.src === new URL(targetUrl, window.location.href).href)
+      // 列表点击会先写入新的 currentSong；此时只有媒体元素仍指向前一首。
+      const isSwitchingSong = force || (!!currentAudioSrc && !sameSrc) || !!(
+        song && (!samePlaybackSong(song, prevSong) || (index !== undefined && index !== prevIndex))
+      )
+      const isSrcUnchanged = !isSwitchingSong && sameSrc
 
       const isAtEnd =
         audio.ended || (audio.duration > 0 && audio.currentTime >= audio.duration - 0.1)
@@ -695,80 +723,25 @@ export const useAudioStore = defineStore('audio', {
         this.audio.currentTime = 0
       }
 
-      // 同一首歌、audio.src 未变、currentTime > 0 且未播完时，从暂停恢复播放，不重载、不重设 src、不归零
-      if (!isSwitchingSong && isSrcUnchanged && audio.currentTime > 0 && !isAtEnd) {
-        const resumeTime = audio.currentTime || this.audio.currentTime || 0
-        let shouldFallbackReload = false
-
-        // 检查媒体状态是否异常（抛错、error、readyState 为 0、或 networkState 为 NETWORK_NO_SOURCE 即 3）
-        if (audio.error || audio.readyState === 0 || audio.networkState === 3) {
-          shouldFallbackReload = true
-        } else {
-          try {
-            this.audio.error = null
-            await audio.play()
-            if (generation !== playbackGeneration || this.audio.currentSong?.id !== targetSongId) return
-            if (audio.error || audio.readyState === 0 || audio.networkState === 3) {
-              shouldFallbackReload = true
-            } else {
-              return
-            }
-          } catch (error) {
-            if (generation !== playbackGeneration || this.audio.currentSong?.id !== targetSongId) return
-            console.warn('Resume play failed, triggering fallback reload:', error)
-            shouldFallbackReload = true
-          }
-        }
-
-        // 失败兜底：强制重载音频源并在 loadedmetadata 后尝试恢复暂停进度，确保播放不卡死
-        if (shouldFallbackReload) {
-          try {
-            this.audio.isLoading = true
-            if (resumeTime > 0) {
-              const restoreProgress = () => {
-                if (generation !== playbackGeneration || this.audio.currentSong?.id !== targetSongId) return
-                try {
-                  if (audio.duration && audio.duration > 0) {
-                    audio.currentTime = Math.min(resumeTime, audio.duration)
-                  } else {
-                    audio.currentTime = resumeTime
-                  }
-                } catch (_) {}
-              }
-              audio.addEventListener('loadedmetadata', restoreProgress, { once: true })
-            }
-            this._loadAudioSrc(this.audio.currentSong.url || '', true)
-            await audio.play()
-            if (generation !== playbackGeneration || this.audio.currentSong?.id !== targetSongId) return
-            this.audio.error = null
-            return
-          } catch (reloadErr) {
-            if (generation !== playbackGeneration || this.audio.currentSong?.id !== targetSongId) return
-            console.error('Fallback reload and resume error, attempting restart from 0:', reloadErr)
-            try {
-              audio.currentTime = 0
-              this.audio.currentTime = 0
-              await audio.play()
-              if (generation !== playbackGeneration || this.audio.currentSong?.id !== targetSongId) return
-              this.audio.error = null
-              return
-            } catch (finalErr) {
-              if (generation !== playbackGeneration || this.audio.currentSong?.id !== targetSongId) return
-              console.error('Final play attempt error:', finalErr)
-              const id = this.audio.currentSong?.id ?? null
-              if (id) this.refreshAndReplay()
-              return
-            }
-          } finally {
-            if (generation === playbackGeneration) this.audio.isLoading = false
-          }
-        }
-      }
-
+      // 正常续播不重载；若浏览器无法继续原连接，则走与首次播放相同的受限恢复路径。
+      const resumeTime = isSrcUnchanged && !isAtEnd ? audio.currentTime || 0 : 0
       try {
         this.audio.error = null
         this.audio.isLoading = true
-        this._armStartupWatchdog(generation, targetSongId)
+        this.audio.isPaused = false
+        this.audio._isWaiting = false
+
+        if (resumeTime > 0 && !audio.error && audio.readyState > 0 && audio.networkState !== 3) {
+          this._armStartupWatchdog(generation, targetSongId)
+          try {
+            await audio.play()
+            if (generation !== playbackGeneration || this.audio.currentSong?.id !== targetSongId) return
+            if (!audio.error && audio.readyState > 0 && audio.networkState !== 3) return
+          } catch (error) {
+            if (generation !== playbackGeneration || mediaFailureGeneration === generation) return
+            if ((error as Error)?.name === 'NotAllowedError') throw error
+          }
+        }
 
         const currentSong = this.audio.currentSong
         const gateway = musicStreamUrl(currentSong.url)
@@ -777,7 +750,7 @@ export const useAudioStore = defineStore('audio', {
         const wrongPair = gateway && !gateway.searchParams.has('target') && !gateway.searchParams.has('url') &&
           (!requestedPair || !sourcePair || requestedPair.platform !== sourcePair.platform || requestedPair.platformId !== sourcePair.platformId)
         // Repair a mapper's legacy default-source URL before loading a foreign provider ID.
-        if ((!currentSong.url || wrongPair) && !currentSong.isLocal) {
+        if (!currentSong.isLocal && !isHostedAudio(currentSong.url) && (!gateway || wrongPair)) {
           await this._fetchAndApplyUrl(currentSong)
         }
 
@@ -794,11 +767,10 @@ export const useAudioStore = defineStore('audio', {
           this.audio.currentTime = 0
         }
         const replaying = !this.audio.currentSong.isLocal && !listeningSession && audio.played?.length > 0
-        this._loadAudioSrc(this.audio.currentSong.url || '', isSwitchingSong || isAtEnd || replaying)
-        this._probeStreamMetadata(this.audio.currentSong)
+        this._loadAudioSrc(this.audio.currentSong.url, isSwitchingSong || isAtEnd || replaying || resumeTime > 0, resumeTime)
+        this._armStartupWatchdog(generation, targetSongId)
         await this.audio.audio.play()
         if (generation !== playbackGeneration || this.audio.currentSong?.id !== targetSongId) return
-        clearStartupWatchdog()
 
         // 添加到播放历史
         this.addToHistory(this.audio.currentSong)
@@ -827,29 +799,27 @@ export const useAudioStore = defineStore('audio', {
         }
       } catch (error: any) {
         // 过期请求（用户已切歌/暂停/停止）的失败不得覆盖新播放状态或弹出错误
-        if (generation !== playbackGeneration || this.audio.currentSong?.id !== targetSongId) return
+        if (generation !== playbackGeneration || this.audio.currentSong?.id !== targetSongId || mediaFailureGeneration === generation) return
         clearStartupWatchdog()
         this.audio.isPlaying = false
-
-        // 播放失败时优先尝试自动刷新地址并切换候选源重试，若重试成功则无缝起播不弹窗
-        const id = this.audio.currentSong?.id ?? null
-        if (id && !this.audio.currentSong.isLocal) {
-          const songKey = songPlaybackKey(this.audio.currentSong)
-          const currentAttempts = songSourceAttemptMap.get(songKey) || 0
-          const maxAttempts = sourceRetryLimit(this.audio.currentSong)
-          if (currentAttempts < maxAttempts) {
-            try {
-              await this.refreshAndReplay(true)
-              return
-            } catch {}
-          }
+        if (error?.name === 'NotAllowedError') {
+          this._reportPlaybackError(error, i18n.global.t('player.playbackError.blocked'))
+          return
         }
 
-        // 媒体错误监听器若已给出更准确的诊断（如网络中断），不重复弹出泛化错误
-        if (!mediaErrorAlreadyReported(targetSongId)) this._reportPlaybackError(error)
+        // 播放失败时优先尝试自动刷新地址并切换候选源重试，若重试成功则无缝起播不弹窗
+        const song = this.audio.currentSong
+        if (song && !song.isLocal && this.audio.sourceRetries < sourceRetryLimit(song)) {
+          return this.refreshAndReplay(true)
+        }
+
+        this._reportPlaybackError(error)
         console.error('Play error:', error)
       } finally {
-        if (generation === playbackGeneration) this.audio.isLoading = false
+        if (generation === playbackGeneration && !this.audio._isWaiting) {
+          clearStartupWatchdog()
+          this.audio.isLoading = false
+        }
       }
     },
 
@@ -861,33 +831,45 @@ export const useAudioStore = defineStore('audio', {
       if (!this.audio.currentSong || !this.audio.audio) return
       if (this.audio.currentSong.isLocal) return
 
+      const resumeTime = this.audio.audio.currentTime || 0
       const generation = advancePlaybackGeneration()
+      if (!tryNextSource) {
+        this.audio.sourceRetries = 0
+        startupDeadline = 0
+      }
       const targetSongId = this.audio.currentSong.id
       this.audio.isLoading = true
       this.audio.isPaused = false
+      this.audio._isWaiting = false
       try {
         await this._fetchAndApplyUrl(this.audio.currentSong, true, tryNextSource)
         if (generation !== playbackGeneration || this.audio.currentSong?.id !== targetSongId || !this.audio.currentSong.url) return
-        this._loadAudioSrc(this.audio.currentSong.url, true)
+        this._loadAudioSrc(this.audio.currentSong.url, true, resumeTime)
+        this._armStartupWatchdog(generation, targetSongId)
         await this.audio.audio.play()
         if (generation !== playbackGeneration || this.audio.currentSong?.id !== targetSongId) return
-        clearStartupWatchdog()
         this.audio.error = null
         this._dismissPlaybackErrorToast()
+        this.addToHistory(this.audio.currentSong)
       } catch (e) {
-        // 已切歌/暂停导致的取消失败不提示，由新播放代次负责状态
-        if (generation !== playbackGeneration || this.audio.currentSong?.id !== targetSongId) return
+        if (generation !== playbackGeneration || this.audio.currentSong?.id !== targetSongId || mediaFailureGeneration === generation) return
         clearStartupWatchdog()
         this.audio.isPlaying = false
+        if ((e as Error)?.name === 'NotAllowedError') {
+          this._reportPlaybackError(e as Error, i18n.global.t('player.playbackError.blocked'))
+          return
+        }
         const song = this.audio.currentSong
-        if (song && (songSourceAttemptMap.get(songPlaybackKey(song)) || 0) < sourceRetryLimit(song)) {
+        if (song && this.audio.sourceRetries < sourceRetryLimit(song)) {
           await this.refreshAndReplay(true)
           return
         }
-        console.error('Refresh url failed:', e)
-        if (!mediaErrorAlreadyReported(targetSongId)) this._reportPlaybackError(e as Error)
+        this._reportPlaybackError(e as Error)
       } finally {
-        if (generation === playbackGeneration) this.audio.isLoading = false
+        if (generation === playbackGeneration && !this.audio._isWaiting) {
+          clearStartupWatchdog()
+          this.audio.isLoading = false
+        }
       }
     },
 
@@ -896,7 +878,6 @@ export const useAudioStore = defineStore('audio', {
       const song = this.audio.currentSong
       if (!song) return
       this.clearError()
-      songSourceAttemptMap.delete(songPlaybackKey(song))
       if (song.isLocal) return this.playSong(song, this.audio.currentIndex, true)
       return this.refreshAndReplay()
     },
@@ -960,20 +941,19 @@ export const useAudioStore = defineStore('audio', {
       if (!song) return
       const generation = playbackGeneration
       const settingsStore = useSettingsStore()
+      const gatewayQuality = normalizeGatewayQuality(settingsStore.audioQuality)
       const songKey = songPlaybackKey(song)
       const candidates = songSourceCandidates(song)
       let chosen = songPlaybackSource(song)
-      if (tryNextSource) {
-        const attempt = songSourceAttemptMap.get(songKey) || 0
-        if (attempt >= sourceRetryLimit(song)) throw new Error('Audio source retry limit reached')
-        songSourceAttemptMap.set(songKey, attempt + 1)
-        if (candidates.length && chosen) {
-          const current = candidates.findIndex(pair => pair.platform === chosen!.platform && pair.platformId === chosen!.platformId)
-          chosen = candidates[(current + 1) % candidates.length]
-        }
+      if (tryNextSource && chosen) {
+        if (this.audio.sourceRetries >= sourceRetryLimit(song)) throw new Error('Audio source retry limit reached')
+        this.audio.sourceRetries++
+        const current = candidates.findIndex(pair => pair.platform === chosen!.platform && pair.platformId === chosen!.platformId)
+        chosen = candidates[(current + 1) % candidates.length]
       }
       const fresh = forceFresh || tryNextSource
-      const requestKey = JSON.stringify([songKey, chosen?.platform, chosen?.platformId, settingsStore.audioQuality, fresh])
+      const fullOnly = requiresFullStream(song)
+      const requestKey = JSON.stringify([songKey, chosen?.platform, chosen?.platformId, gatewayQuality, fresh, fullOnly])
       let flight = pendingUrlRequests.get(requestKey)
       if (fresh || flight?.generation !== generation) flight = undefined
       if (!flight) {
@@ -988,29 +968,11 @@ export const useAudioStore = defineStore('audio', {
           if (title) params.set('title', title)
           if (artist) params.set('artist', artist)
           if (song.duration) params.set('duration', String(Math.round(song.duration > 1000 ? song.duration / 1000 : song.duration)))
-          params.set('quality', settingsStore.audioQuality)
+          // 单源刷新时降至标准音质，不修改用户保存的首选档位。
+          params.set('quality', tryNextSource && candidates.length === 1 ? '128' : gatewayQuality)
           if (fresh) params.set('nocache', '1')
-          const gatewayUrl = `/api/music/stream?${params.toString()}`
-          // A retry must not reuse a stale URL from url, streamUrl, qualities or song/url/v1.
-          if (fresh) return gatewayUrl
-          const ownUrl = song.qualities?.find((q: { level: string; streamUrl?: string }) => q.level === settingsStore.audioQuality)?.streamUrl || song.streamUrl || song.url || ''
-          if (ownUrl && !musicStreamUrl(ownUrl)) return ownUrl
-          if (ownUrl) return gatewayUrl
-          // Only the legacy NetEase endpoint understands bare numeric IDs. All other
-          // providers use the source-aware gateway directly.
-          if (chosen.platform === 'netease') {
-            try {
-              const res: any = await songUrlV1({
-                id: chosen.platformId,
-                title: song.name,
-                artist: song.artist,
-                level: settingsStore.audioQuality,
-              })
-              const url = res?.data?.[0]?.url || res?.data?.data?.[0]?.url || res?.url || ''
-              if (url && !musicStreamUrl(url)) return url
-            } catch {}
-          }
-          return gatewayUrl
+          if (fullOnly) params.set('allowTrial', '0')
+          return `/api/music/stream?${params.toString()}`
         })()
         flight = { promise, generation, version }
         pendingUrlRequests.set(requestKey, flight)
@@ -1034,14 +996,13 @@ export const useAudioStore = defineStore('audio', {
       }
       Object.assign(song, patch)
       for (const item of [this.audio.currentSong, ...this.audio.playlist]) {
-        if (item && songPlaybackKey(item) === songKey) Object.assign(item, patch)
+        if (item && songPlaybackKey(item) === songKey && requiresFullStream(item) === fullOnly) Object.assign(item, patch)
       }
       if (bindingChanged && typeof window !== 'undefined' && this.audio.currentSong && songPlaybackKey(this.audio.currentSong) === songKey) {
         window.dispatchEvent(new CustomEvent('sonic:stream-resolved', { detail: {
           songId: song.id, url, resolvedSource: pair.platform, resolvedId: pair.platformId, resolvedPlatformId: pair.platformId,
         } }))
       }
-      void this._probeStreamMetadata(song)
     },
 
     /**
@@ -1049,8 +1010,10 @@ export const useAudioStore = defineStore('audio', {
      * 读取网关返回的真实平台 (X-Sonic-Resolved-Source) 与真实 ID (X-Sonic-Resolved-Id)
      */
     _probeStreamMetadata(song: Song) {
-      if (!song?.url || !musicStreamUrl(song.url) || typeof fetch === 'undefined') return
+      if (!song?.url || typeof fetch === 'undefined') return
       const targetUrl = song.url
+      const probeUrl = musicStreamUrl(targetUrl)
+      if (!probeUrl) return
       const generation = playbackGeneration
       const songKey = songPlaybackKey(song)
       const previous = streamMetadataProbes.get(song)
@@ -1058,9 +1021,17 @@ export const useAudioStore = defineStore('audio', {
       const controller = new AbortController()
       metadataControllers.add(controller)
       const timeout = setTimeout(() => controller.abort(), 8000)
-      const promise = fetch(targetUrl, { method: 'HEAD', signal: controller.signal })
+      // 重试的 GET 已刷新解析缓存；读取元数据不应再强制刷新同一条地址。
+      probeUrl.searchParams.delete('nocache')
+      const promise = fetch(`${probeUrl.pathname}${probeUrl.search}`, { method: 'HEAD', signal: controller.signal })
         .then((res) => {
-          if (!res.ok || controller.signal.aborted || generation !== playbackGeneration || song.url !== targetUrl) return
+          if (controller.signal.aborted || generation !== playbackGeneration || song.url !== targetUrl) return
+          if (!res.ok || invalidGatewayResponse(res)) {
+            if (res.status !== 405 && res.status !== 501) {
+              gatewayFailure = { generation, url: musicStreamUrl(targetUrl)!.href, status: res.status, headers: res.headers }
+            }
+            return
+          }
           const streamType = res.headers.get('x-sonic-stream-type')
           const trialDuration = Number(res.headers.get('x-sonic-trial-duration'))
           const pair = songSourcePair(res.headers.get('x-sonic-resolved-source'), res.headers.get('x-sonic-resolved-id'))
@@ -1104,7 +1075,7 @@ export const useAudioStore = defineStore('audio', {
     /**
      * 内部方法：当 URL 变化（或 force=true 强制）时重新加载音频源
      */
-    _loadAudioSrc(url: string, force = false) {
+    _loadAudioSrc(url: string, force = false, resumeTime = 0) {
       const audio = this.audio.audio
       if (!audio) return
       const currentSrc = audio.src
@@ -1113,12 +1084,17 @@ export const useAudioStore = defineStore('audio', {
       const hasError = !!audio.error || audio.networkState === 3
       if (force || hasError || (currentSrc !== resolved && audio.getAttribute('src') !== url)) {
         listeningFor(this.audio.currentSong, audio)?.coverage.archive(audio.played)
+        if (url !== restoredBlobUrl) releaseRestoredBlob()
         audio.src = url
         bindListeningSource(this.audio.currentSong, audio)
-        audio.load()
-        if (!activeQualitySwitch) {
-          this._armStartupWatchdog(playbackGeneration, this.audio.currentSong?.id ?? null)
+        if (resumeTime > 0) {
+          const generation = playbackGeneration
+          audio.addEventListener('loadedmetadata', () => {
+            if (generation !== playbackGeneration || (audio.duration && resumeTime >= audio.duration)) return
+            try { audio.currentTime = resumeTime } catch {}
+          }, { once: true })
         }
+        audio.load()
       } else {
         bindListeningSource(this.audio.currentSong, audio)
       }
@@ -1129,22 +1105,32 @@ export const useAudioStore = defineStore('audio', {
      * 必须在有限时间内收敛为可重试的网络错误，避免页面无限加载。
      */
     _armStartupWatchdog(generation: number, songId: string | number | null) {
-      if (activeQualitySwitch) return
+      const song = this.audio.currentSong
+      if (activeQualitySwitch || !song) return
+      // 单源只在首包未到时刷新一次；已起播的单源不因缓冲再请求同一地址。
+      const hasBackup = !song.isLocal && this.audio.sourceRetries < sourceRetryLimit(song) &&
+        (songSourceCandidates(song).length > 1 || (this.audio.audio?.readyState === 0 && !!musicStreamUrl(song.url)))
+      // 一次起播或断流的所有候选源共用同一个截止时间。
+      if (!startupDeadline) startupDeadline = Date.now() + STARTUP_WATCHDOG_MS
+      const remaining = Math.max(1, startupDeadline - Date.now())
+      const timeout = hasBackup ? Math.ceil(remaining / 2) : remaining
       armStartupWatchdog(() => {
-        if (generation !== playbackGeneration) return
-        if (this.audio.currentSong?.id !== songId) return
+        if (generation !== playbackGeneration || this.audio.currentSong !== song || song.id !== songId) return
         const audio = this.audio.audio
-        if (!audio || this.audio.error || this.audio.isPaused) return
-        if (!this.audio.isLoading || audio.readyState >= 3) return
+        if (!audio || this.audio.error || this.audio.isPaused || !this.audio.isLoading) return
+        if (hasBackup && Date.now() < startupDeadline) {
+          void this.refreshAndReplay(true)
+          return
+        }
         this.audio.isLoading = false
         this.audio.isPlaying = false
-        // 放弃本次起播：使在途 playSong 失效并停止媒体元素，避免迟到的数据自动起播。
+        this.audio._isWaiting = false
         advancePlaybackGeneration()
-        try {
-          audio.pause()
-        } catch {}
+        audio.pause()
+        audio.removeAttribute('src')
+        audio.load()
         this._reportPlaybackError(new Error('playback startup timeout'))
-      })
+      }, timeout)
     },
 
     // 暂停播放
@@ -1287,9 +1273,7 @@ export const useAudioStore = defineStore('audio', {
           // 随机播放 - 从历史记录中获取上一首
           if (this.audio.playHistory.length > 1) {
             const prevSong = this.audio.playHistory[this.audio.playHistory.length - 2]
-            const foundIdx = this.audio.playlist.findIndex(
-              (song: { id: any }) => song.id === prevSong.id
-            )
+            const foundIdx = queueIndex(this.audio.playlist, prevSong)
             prevIndex =
               foundIdx !== -1 ? foundIdx : Math.floor(Math.random() * this.audio.playlist.length)
           } else {
@@ -1422,40 +1406,41 @@ export const useAudioStore = defineStore('audio', {
     /** 内部方法：根据当前歌曲同步 currentIndex */
     _syncCurrentIndex() {
       if (this.audio.currentSong) {
-        this.audio.currentIndex = this.audio.playlist.findIndex(
-          (song: { id: any }) => song.id === this.audio.currentSong!.id
-        )
+        this.audio.currentIndex = queueIndex(this.audio.playlist, this.audio.currentSong)
       }
     },
 
-    /** Wait for the requested source and detach its listeners as soon as another operation takes over. */
-    _waitForAudioReady(audio: HTMLAudioElement, url: string, signal: AbortSignal): Promise<void> {
-      const expected = typeof window === 'undefined' ? url : new URL(url, window.location.href).href
+    /** canplay 只说明已有缓冲，实际续播或切换取消前都要保留超时和错误监听。 */
+    _waitForQualityPlayback(
+      audio: HTMLAudioElement,
+      url: string,
+      signal: AbortSignal,
+      timeoutMs: number,
+      resume: () => Promise<void>,
+    ): Promise<void> {
+      const expected = new URL(url, window.location.href).href
       return new Promise<void>((resolve, reject) => {
-        const cleanup = () => {
+        const finish = (error?: unknown) => {
           audio.removeEventListener('canplay', onReady)
           audio.removeEventListener('error', onError)
           signal.removeEventListener('abort', onAbort)
           clearTimeout(timer)
-        }
-        const finish = (fn: () => void) => {
-          cleanup()
-          fn()
+          if (error) reject(error)
+          else resolve()
         }
         const matchesSource = () => !audio.currentSrc || audio.currentSrc === expected
         const onReady = () => {
-          if (matchesSource() && audio.readyState >= 3) finish(resolve)
+          if (!matchesSource() || audio.readyState < 3) return
+          audio.removeEventListener('canplay', onReady)
+          void resume().then(() => finish(), err => finish(err || new Error('Audio playback failed')))
         }
         const onError = () => {
           if (matchesSource() && audio.error?.code !== 1) {
-            finish(() => reject(audio.error || new Error('Audio source unavailable')))
+            finish(audio.error || new Error('Audio source unavailable'))
           }
         }
-        const onAbort = () => finish(() => reject(signal.reason))
-        const timer = setTimeout(
-          () => finish(() => reject(new Error('Switch quality timeout'))),
-          STARTUP_WATCHDOG_MS
-        )
+        const onAbort = () => finish(signal.reason)
+        const timer = setTimeout(() => finish(new Error('Switch quality timeout')), timeoutMs)
         audio.addEventListener('canplay', onReady)
         audio.addEventListener('error', onError)
         signal.addEventListener('abort', onAbort, { once: true })
@@ -1483,13 +1468,15 @@ export const useAudioStore = defineStore('audio', {
       }
       const br = brMap[targetLevel] || '320'
 
-      if (!newUrl || musicStreamUrl(newUrl)) {
+      if (!isHostedAudio(newUrl)) {
         const pair = songPlaybackSource(song)
         if (!pair) throw new Error('No verified audio source mapping')
         const params = new URLSearchParams({
           id: pair.platformId, source: pair.platform, br,
           title: song.name || '', artist: song.artist || '',
         })
+        if (song.duration > 0) params.set('duration', String(Math.round(song.duration / 1000)))
+        if (requiresFullStream(song)) params.set('allowTrial', '0')
         newUrl = `/api/music/stream?${params.toString()}`
       }
 
@@ -1513,31 +1500,27 @@ export const useAudioStore = defineStore('audio', {
       this.audio.isLoading = true
       const ownsSwitch = () => activeQualitySwitch === operation &&
         playbackGeneration === generation && this.audio.currentSong === song
-      const signal = operation.controller.signal
-      const loadSource = (url: string) => {
+      // 新音源与回滚共用 15 秒，为旧音源至少保留 5 秒。
+      const deadline = Date.now() + STARTUP_WATCHDOG_MS
+      const loadSource = (url: string, until: number) => {
         this._loadAudioSrc(url, true)
-        return this._waitForAudioReady(audio, url, signal)
-      }
-      const restorePosition = () => {
-        try {
-          audio.currentTime = Math.min(operation.position, audio.duration || operation.position)
-          this.audio.currentTime = audio.currentTime
-        } catch {}
-      }
-      const resumeIfRequested = async () => {
-        if (!operation.resumePlayback) return
-        try {
-          await audio.play()
-        } catch (err) {
-          // A pause can interrupt play() without invalidating the selected quality.
-          if (operation.resumePlayback) throw err
-        }
+        return this._waitForQualityPlayback(audio, url, operation.controller.signal, Math.max(0, until - Date.now()), async () => {
+          if (!ownsSwitch()) return
+          try {
+            audio.currentTime = Math.min(operation.position, audio.duration || operation.position)
+            this.audio.currentTime = audio.currentTime
+          } catch {}
+          if (!operation.resumePlayback) return
+          try {
+            await audio.play()
+          } catch (err) {
+            // 用户暂停可以中断 play()，不必因此撤销已加载的音质。
+            if (operation.resumePlayback) throw err
+          }
+        })
       }
       try {
-        await loadSource(newUrl)
-        if (!ownsSwitch()) return false
-        restorePosition()
-        await resumeIfRequested()
+        await loadSource(newUrl, oldUrl ? deadline - 5000 : deadline)
         if (!ownsSwitch()) return false
 
         // 新音源确认可用后才提交状态
@@ -1555,12 +1538,16 @@ export const useAudioStore = defineStore('audio', {
         if (!ownsSwitch()) return false
         if (oldUrl) {
           try {
-            await loadSource(oldUrl)
+            await loadSource(oldUrl, deadline)
+          } catch {
             if (!ownsSwitch()) return false
-            restorePosition()
-            await resumeIfRequested()
-          } catch {}
+            audio.pause()
+            this.audio.isPlaying = false
+            this.audio.isPaused = true
+          }
         } else {
+          this.audio.isPlaying = false
+          this.audio.isPaused = true
           audio.removeAttribute('src')
           listeningSession = null
           audio.load()
@@ -1628,8 +1615,7 @@ export const useAudioStore = defineStore('audio', {
 
     // 添加歌曲到播放列表
     addSong(song: Song) {
-      const exists = this.audio.playlist.find((s: { id: string | number }) => s.id === song.id)
-      if (!exists) {
+      if (queueIndex(this.audio.playlist, song) === -1) {
         this.audio.playlist.push(song)
         if (this.audio.originalPlaylist.length > 0) {
           this.audio.originalPlaylist.push(song)
@@ -1664,31 +1650,26 @@ export const useAudioStore = defineStore('audio', {
     },
 
     // 将指定歌曲排到下一首播放
-    queueNext(songId: string | number) {
-      if (this.audio.playlist.length === 0) return
-      const idx = this.audio.playlist.findIndex((s: { id: string | number }) => s.id === songId)
-      if (idx === -1) return
-      const target = Math.min(this.audio.currentIndex + 1, this.audio.playlist.length - 1)
-      this.moveSong(idx, target)
+    queueNext(target: Song | Song['id']) {
+      const idx = queueIndex(this.audio.playlist, target)
+      const current = this.audio.currentIndex
+      if (idx === -1 || idx === current) return
+      this.moveSong(idx, Math.min(idx < current ? current : current + 1, this.audio.playlist.length - 1))
     },
 
     // 批量删除歌曲
-    removeSongs(ids: Array<string | number>) {
-      ids.forEach(id => this.removeSong(id))
+    removeSongs(songs: Array<Song | Song['id']>) {
+      songs.forEach(song => this.removeSong(song))
     },
 
     // 从播放列表删除歌曲
-    removeSong(songId: string | number) {
-      const index = this.audio.playlist.findIndex(
-        (song: { id: string | number }) => song.id === songId
-      )
+    removeSong(target: Song | Song['id']) {
+      const index = queueIndex(this.audio.playlist, target)
       if (index !== -1) {
-        this.audio.playlist.splice(index, 1)
+        const [removed] = this.audio.playlist.splice(index, 1)
 
         // 同时从原始播放列表删除
-        const originalIndex = this.audio.originalPlaylist.findIndex(
-          (song: { id: string | number }) => song.id === songId
-        )
+        const originalIndex = queueIndex(this.audio.originalPlaylist, removed)
         if (originalIndex !== -1) {
           this.audio.originalPlaylist.splice(originalIndex, 1)
         }
@@ -1737,9 +1718,13 @@ export const useAudioStore = defineStore('audio', {
       this.audio.currentIndex = snapshot.currentIndex
       this.audio.currentTime = snapshot.currentTime
       if (snapshot.wasPlaying && snapshot.currentSong) {
-        await this.playSong(snapshot.currentSong, snapshot.currentIndex, true)
+        const playback = this.playSong(snapshot.currentSong, snapshot.currentIndex, true)
+        const generation = playbackGeneration
+        await playback
+        if (generation !== playbackGeneration || this.audio.error || !samePlaybackSong(snapshot.currentSong, this.audio.currentSong)) return
         try {
           if (this.audio.audio) this.audio.audio.currentTime = snapshot.currentTime
+          this.audio.currentTime = snapshot.currentTime
         } catch {}
       }
     },
@@ -1747,6 +1732,7 @@ export const useAudioStore = defineStore('audio', {
     // 清空播放列表
     clearPlaylist() {
       this.stop()
+      releaseRestoredBlob()
       this.audio.playlist = []
       this.audio.originalPlaylist = []
       this.audio.currentSong = null
@@ -1760,7 +1746,8 @@ export const useAudioStore = defineStore('audio', {
     playAfterCurrent(song: Song) {
       const list = this.audio.playlist
       const currentIndex = this.audio.currentIndex
-      const existing = list.findIndex((item: Song) => String(item.id) === String(song.id))
+      const songKey = songPlaybackKey(song)
+      const existing = list.findIndex((item: Song) => songPlaybackKey(item) === songKey)
 
       if (existing !== -1 && existing === currentIndex) {
         this.playSong(this.audio.currentSong || song, currentIndex)
@@ -1774,10 +1761,8 @@ export const useAudioStore = defineStore('audio', {
 
       const insertAt = this.audio.currentIndex + 1
       list.splice(insertAt, 0, song)
-      this.audio.currentIndex = insertAt
-      this.audio.currentSong = song
       this.audio.originalPlaylist = [...list]
-      this.playSong(song, insertAt, true)
+      return this.playSong(song, insertAt, true)
     },
 
     // 设置播放列表
@@ -1788,7 +1773,25 @@ export const useAudioStore = defineStore('audio', {
 
       // 只设置当前歌曲和索引，不自动播放
       if (songs.length > 0 && startIndex >= 0 && startIndex < songs.length) {
-        this.audio.currentSong = songs[startIndex]
+        const next = songs[startIndex]
+        const current = this.audio.currentSong
+        if (current && samePlaybackSong(next, current) && requiresFullStream(next) === requiresFullStream(current)) {
+          // 重建相同队列时保留正在播放的对象，超时、音质切换和文件读取仍属于本次选曲。
+          if (this.audio.isLoading || this.audio.isPlaying || localRead) {
+            this.audio.playlist[startIndex] = current
+            this.audio.originalPlaylist[startIndex] = current
+          }
+        } else {
+          advancePlaybackGeneration()
+          this.clearError()
+          this.audio.sourceRetries = 0
+          this.audio.currentTime = 0
+          this.audio.duration = 0
+          this.audio._isWaiting = false
+          this.audio.isLoading = false
+          hasPreloadedNext = false
+        }
+        this.audio.currentSong = this.audio.playlist[startIndex]
         this.audio.currentIndex = startIndex
       }
     },
@@ -1820,9 +1823,7 @@ export const useAudioStore = defineStore('audio', {
     // 添加到播放历史
     addToHistory(song: Song) {
       // 移除已存在的相同歌曲（避免重复）
-      const existingIndex = this.audio.playHistory.findIndex(
-        (s: { id: string | number }) => s.id === song.id
-      )
+      const existingIndex = queueIndex(this.audio.playHistory, song)
 
       if (existingIndex !== -1) {
         this.audio.playHistory.splice(existingIndex, 1)
@@ -1902,6 +1903,7 @@ export const useAudioStore = defineStore('audio', {
     // 销毁音频播放器
     destroy() {
       advancePlaybackGeneration()
+      releaseRestoredBlob()
       listeningSession = null
       clearStartupWatchdog()
       if (this.audio.audio) {

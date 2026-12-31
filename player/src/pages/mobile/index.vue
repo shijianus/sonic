@@ -13,7 +13,7 @@ import { formatCount } from '@/utils/time'
 import {
   transformBanners,
   transformPlaylists,
-  transformSongs,
+  transformHomeSongs,
   transformMVs,
   transformMVList,
   transformArtists,
@@ -34,7 +34,7 @@ import MusicRadarSection from '@/components/Recommend/MusicRadarSection.vue'
 
 const { t } = useI18n()
 const router = useRouter()
-const { play, pause, resume, setPlaylist, currentSong, isPlaying } = useAudio()
+const { play, pause, resume, setPlaylist, addSongs, beginDeferredPlayback, currentSong, isPlaying } = useAudio()
 const globalStore = useGlobalStore()
 const recommendStore = useRecommendStore()
 const toastStore = useToastStore()
@@ -63,12 +63,15 @@ const { banners, playlists, newSongs, mvs, artists, isLoading } = toRefs(state)
 const loadHomeData = async () => {
   state.isLoading = true
   try {
-    const [bRes, pRes, sRes, mRes, aRes] = await Promise.allSettled([
+    const [bRes, pRes, mRes, aRes] = await Promise.allSettled([
       banner({ type: 2 }),
       personalized({ limit: 6 }),
-      personalizedNewsong({ limit: 6 }),
       personalizedMv({ limit: 4 }),
       topArtists({ limit: 10 }),
+      personalizedNewsong({ limit: 100 }).then(response => {
+        state.newSongs = transformHomeSongs(response as Record<string, unknown>, 6)
+        if (state.newSongs.length) state.isLoading = false
+      }),
     ])
 
     if (bRes.status === 'fulfilled' && bRes.value) {
@@ -76,9 +79,6 @@ const loadHomeData = async () => {
     }
     if (pRes.status === 'fulfilled' && pRes.value) {
       state.playlists = transformPlaylists(pRes.value as Record<string, unknown>, 6, t('home.playlistFallback'))
-    }
-    if (sRes.status === 'fulfilled' && sRes.value) {
-      state.newSongs = transformSongs(sRes.value as Record<string, unknown>, 6)
     }
     if (mRes.status === 'fulfilled' && mRes.value) {
       let mvs = transformMVs(mRes.value as Record<string, unknown>, 4)
@@ -222,14 +222,20 @@ const handlePlayBannerDirectly = async (item: BannerData, e?: Event) => {
     const storeSong: StoreSong = {
       id: Number(item.targetId),
       name: item.description || item.title || t('home.bannerSongFallback', { brand: BRAND_PRODUCT }),
-      artist: item.title || t('home.bannerArtistFallback', { brand: BRAND_PRODUCT }),
+      // Banner title is a category/type label, not a reliable artist name.
+      artist: '',
       cover: item.coverImgUrl,
       duration: 0,
+      source: 'netease',
+      platform: 'netease',
+      platformId: String(item.targetId),
     }
 
     setPlaylist([storeSong], 0)
     play(storeSong, 0)
-
+    // play 会更新播放代次；推荐只能追加到本次选择，不能重置队列或播放位置。
+    const ownsPlayback = beginDeferredPlayback()
+    let similar: StoreSong[] = []
     try {
       const simRes = await fetchRecommendSimilar(
         {
@@ -240,23 +246,12 @@ const handlePlayBannerDirectly = async (item: BannerData, e?: Event) => {
         },
         recommendStore.buildRequestHeaders(true)
       )
-      if (simRes?.tracks?.length > 0) {
-        const fullQueue: StoreSong[] = [
-          storeSong,
-          ...simRes.tracks.map((track: any) => ({
-            id: track.id,
-            name: track.name,
-            artist: track.artist,
-            album: track.album || '',
-            duration: track.duration || 0,
-            cover: track.cover || '',
-          })),
-        ]
-        setPlaylist(fullQueue, 0)
-      }
+      similar = simRes.tracks || []
     } catch (err) {
       console.warn('[Banner] Auto enrich mobile queue warning:', err)
     }
+    if (!ownsPlayback()) return
+    if (similar.length) addSongs(similar)
 
     toastStore.show({
       message: t('home.bannerPlayingSingle', {
@@ -521,7 +516,7 @@ const handleBannerClick = (item: BannerData) => {
           </div>
         </section>
 
-        <section class="mb-6 px-4">
+        <section v-if="newSongs.length" class="mb-6 px-4">
           <div class="mb-4 flex items-center justify-between">
             <h2 class="section-title">
               <span

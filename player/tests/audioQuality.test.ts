@@ -90,6 +90,41 @@ describe('switchQuality', () => {
     expect(store.audio.isLoading).toBe(false)
   })
 
+  it('新音源 canplay 后 play 挂起仍会超时并回滚，旧源也挂起时退出加载', async () => {
+    vi.useFakeTimers()
+    const { store, fakeAudio, song } = setupStore()
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      store.audio.isPlaying = true
+      vi.spyOn(fakeAudio, 'play').mockImplementation(() => new Promise<void>(() => {}))
+      const result = vi.fn()
+      void store.switchQuality('exhigh').catch(result)
+      await vi.advanceTimersByTimeAsync(15000)
+      expect(fakeAudio.src).toBe('old.mp3')
+      expect(song.qualityBadge).toBe('SQ')
+      expect(store.audio.isLoading).toBe(false)
+      expect(store.audio.isPlaying).toBe(false)
+      expect(result).toHaveBeenCalledOnce()
+    } finally {
+      store.stop()
+      log.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
+  it('切换音质保留完整音频限制，不传递临时签名', async () => {
+    const { store, song } = setupStore()
+    song.url = '/api/music/stream?source=netease&id=1&allowTrial=0&token=expired'
+    song.qualities = []
+    vi.spyOn(store, '_probeStreamMetadata').mockImplementation(() => undefined)
+    await expect(store.switchQuality('standard')).resolves.toBe(true)
+    const params = new URL(song.url, location.href).searchParams
+    expect(params.get('allowTrial')).toBe('0')
+    expect(params.get('br')).toBe('128')
+    expect(params.get('duration')).toBe('200')
+    expect(params.has('token')).toBe(false)
+  })
+
   it('新音源失败时回滚 URL、徽章并向上抛出', async () => {
     const { store, song } = setupStore(true)
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})

@@ -108,6 +108,7 @@ declare global {
   const musicStreamUrl: typeof import('../utils/audioUtils').musicStreamUrl
   const nextTick: typeof import('vue').nextTick
   const normalizeDurationMs: typeof import('../utils/transformers').normalizeDurationMs
+  const normalizeGatewayQuality: typeof import('../utils/audioUtils').normalizeGatewayQuality
   const normalizeLyricWord: typeof import('../utils/lyricsWordSync').normalizeLyricWord
   const normalizeSongSource: typeof import('../utils/audioUtils').normalizeSongSource
   const onActivated: typeof import('vue').onActivated
@@ -137,16 +138,19 @@ declare global {
   const reactive: typeof import('vue').reactive
   const readonly: typeof import('vue').readonly
   const ref: typeof import('vue').ref
+  const requiresFullStream: typeof import('../utils/audioUtils').requiresFullStream
   const resolveComponent: typeof import('vue').resolveComponent
   const resolvedSongSource: typeof import('../utils/audioUtils').resolvedSongSource
   const rgbToHex: typeof import('../utils/colorExtractor').rgbToHex
   const safeStorage: typeof import('../utils/safeStorage').default
+  const samePlaybackSong: typeof import('../utils/audioUtils').samePlaybackSong
   const saveLocalMVComment: typeof import('../utils/localCommentDB').saveLocalMVComment
   const setActivePinia: typeof import('pinia').setActivePinia
   const setMapStoreSuffix: typeof import('pinia').setMapStoreSuffix
   const shallowReactive: typeof import('vue').shallowReactive
   const shallowReadonly: typeof import('vue').shallowReadonly
   const shallowRef: typeof import('vue').shallowRef
+  const songPlaybackKey: typeof import('../utils/audioUtils').songPlaybackKey
   const songPlaybackSource: typeof import('../utils/audioUtils').songPlaybackSource
   const songSourceCandidates: typeof import('../utils/audioUtils').songSourceCandidates
   const songSourcePair: typeof import('../utils/audioUtils').songSourcePair
@@ -168,6 +172,7 @@ declare global {
   const transformArtists: typeof import('../utils/transformers').transformArtists
   const transformBanner: typeof import('../utils/transformers').transformBanner
   const transformBanners: typeof import('../utils/transformers').transformBanners
+  const transformHomeSongs: typeof import('../utils/transformers').transformHomeSongs
   const transformMV: typeof import('../utils/transformers').transformMV
   const transformMVList: typeof import('../utils/transformers').transformMVList
   const transformMVs: typeof import('../utils/transformers').transformMVs
@@ -215,7 +220,7 @@ declare global {
   export type { Component, Slot, Slots, ComponentPublicInstance, ComputedRef, DirectiveBinding, ExtractDefaultPropTypes, ExtractPropTypes, ExtractPublicPropTypes, InjectionKey, PropType, Ref, ShallowRef, MaybeRef, MaybeRefOrGetter, VNode, WritableComputedRef } from 'vue'
   import('vue')
   // @ts-ignore
-  export type { SongSourcePair, AudioMetadata } from '../utils/audioUtils'
+  export type { SongSourcePair, GatewayQuality, AudioMetadata } from '../utils/audioUtils'
   import('../utils/audioUtils')
   // @ts-ignore
   export type { ResolvedBlobTier, ParsedAudioMeta } from '../utils/blobMetadataParser'

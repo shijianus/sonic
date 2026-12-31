@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import {
   transformSong,
   transformSongs,
+  transformHomeSongs,
+  transformTopSongs,
   transformPlaylist,
   transformPlaylists,
   transformPlaylistDetail,
@@ -28,6 +30,31 @@ describe('normalizeDurationMs', () => {
     expect(normalizeDurationMs(-5)).toBe(-5)
     expect(normalizeDurationMs(undefined)).toBe(0)
     expect(normalizeDurationMs('abc')).toBe(0)
+  })
+})
+
+describe('首页选曲', () => {
+  it('先按原顺序取有可播档位的曲目，完整榜单保留原位', () => {
+    const data = Array.from({ length: 24 }, (_, index) => ({
+      id: index + 1,
+      name: `Track ${index + 1}`,
+      privilege: index < 12 ? { st: -100, pl: 0 } : { st: 0, pl: 320000 },
+    }))
+    expect(transformHomeSongs({ data }, 12).map(s => s.id)).toEqual(data.slice(12).map(s => s.id))
+    expect(transformHomeSongs({ result: data }, 6).map(s => s.id)).toEqual([13, 14, 15, 16, 17, 18])
+    expect(transformTopSongs({ data }).map(s => s.id)).toEqual(data.map(s => s.id))
+  })
+
+  it('保留未知权限、明确试听和其他来源，不把受限曲目当成可播', () => {
+    const songs = transformHomeSongs({ data: [
+      { id: 1, name: 'Unknown' },
+      { id: 2, name: 'Preview', privilege: { pl: 0 }, streamType: 'trial' },
+      { id: 3, name: 'Unavailable', streamType: 'unavailable' },
+      { id: 4, name: 'Alternative', privilege: { st: -100 }, sources: [{ platform: 'qq', platformId: 'alt' }] },
+      { id: 5, name: 'Available', privilege: { pl: 128000 } },
+    ] }, 6)
+    expect(songs.map(s => s.id)).toEqual([5, 1, 2, 4])
+    expect(songs[2].streamType).toBe('trial')
   })
 })
 

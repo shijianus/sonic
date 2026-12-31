@@ -45,6 +45,8 @@ export interface Song {
   streamUrl?: string
   /** 是否为本地音乐 */
   isLocal?: boolean
+  /** 保存仅接受完整流的约束，不持久化带签名的地址。 */
+  fullOnly?: boolean
   /** 歌曲唯一 SHA 聚合指纹 */
   sha?: string
   /** 最高音质等级标识（如 SQ、HQ、标准） */
@@ -111,6 +113,8 @@ export interface AudioStoreState {
     error: string | null
     /** 静音前的音量（用于取消静音时恢复） */
     previousVolume?: number
+    /** 当前选曲已使用的自动重试次数，不持久化 */
+    sourceRetries: number
     /** 是否正在缓冲等待（内部标记，用于区分用户暂停与缓冲暂停） */
     _isWaiting?: boolean
   }

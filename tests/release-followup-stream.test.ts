@@ -68,6 +68,26 @@ describe('release follow-up scoped stream cache retry', () => {
     expect(engineMock).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps a fresh retry separate from an older lookup and prevents its late cache write', async () => {
+    const old = deferred<ReturnType<typeof engineSuccess>>();
+    engineMock.mockReturnValueOnce(old.promise).mockResolvedValue(engineSuccess(info('renewed')));
+    const lookup = resolvePlayableStream(opts, env);
+    await vi.waitFor(() => expect(engineMock).toHaveBeenCalledOnce());
+    const retry = resolvePlayableStream({ ...opts, nocache: true }, env);
+    const duplicate = resolvePlayableStream({ ...opts, nocache: true }, env);
+    try {
+      await vi.waitFor(() => expect(engineMock).toHaveBeenCalledTimes(2));
+      expect(engineMock.mock.calls[1][0]).toContain('nocache=1');
+      expect((await retry)?.url).toContain('renewed');
+      expect((await duplicate)?.url).toContain('renewed');
+    } finally {
+      old.resolve(engineSuccess(info('obsolete')));
+      await Promise.all([lookup, retry, duplicate]);
+    }
+    expect((await resolvePlayableStream(opts, env))?.url).toContain('renewed');
+    expect(engineMock).toHaveBeenCalledTimes(2);
+  });
+
   it('does not resurrect a stale failed URL when a fresh retry sees an unavailable engine', async () => {
     vi.useFakeTimers();
     await putSonicCachedJson('stream-url-v1', cacheId, info('stale-expired'), 1, 1200, env);
@@ -118,6 +138,18 @@ describe('release follow-up scoped stream cache retry', () => {
     expect(response.headers.get('content-type')).toBe('audio/mpeg');
   });
 
+  it('never promotes an engine preview to full or serves it to a full-only request', async () => {
+    engineMock.mockResolvedValue(engineSuccess(info('preview', { isTrial: true, streamType: 'full', trialDuration: 25 })));
+    const preview = await stream({ request: request('', { method: 'HEAD' }), env });
+    expect(preview.headers.get('x-sonic-stream-type')).toBe('trial');
+    expect(preview.headers.get('x-sonic-trial-duration')).toBe('25');
+    const full = await stream({ request: request('&allowTrial=0'), env });
+    expect(engineMock.mock.calls[1][0]).toContain('allowTrial=0');
+    expect(full.status).toBe(404);
+    expect(full.headers.get('x-sonic-stream-type')).toBe('unavailable');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('does not synthesize another provider+original-ID pair from incomplete resolver metadata', async () => {
     engineMock.mockResolvedValue(engineSuccess(info('no-id', { resolvedId: undefined })));
     const response = await stream({ request: request('&nocache=1'), env });
@@ -128,16 +160,14 @@ describe('release follow-up scoped stream cache retry', () => {
     expect(response.headers.get('x-sonic-provider')).toBe('local-qq');
   });
 
-  it('keeps the existing unavailable error shape after a fresh miss', async () => {
+  it('keeps a degraded engine miss retryable instead of reporting a missing track', async () => {
     engineMock.mockResolvedValue(engineFailure());
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{"data":[]}', { headers: { 'Content-Type': 'application/json' } })));
     const response = await stream({ request: request('&nocache=1'), env });
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(503);
     expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(response.headers.get('x-sonic-stream-type')).toBe('unavailable');
     expect(await response.json()).toMatchObject({
-      brand: 'Sonic', error: { code: 'STREAM_NOT_FOUND', message: '当前曲目暂无可用音源或受版权限制' },
-      meta: { cached: false, cacheLevel: 'none', provider: 'none', attempts: expect.any(Array) },
+      brand: 'Sonic', error: { code: 'STREAM_TEMPORARILY_UNAVAILABLE' }, degraded: true,
     });
   });
 });

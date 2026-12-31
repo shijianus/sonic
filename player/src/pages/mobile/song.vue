@@ -3,7 +3,7 @@ import { songDetail, lyric } from '@/api'
 import { useAudio } from '@/composables/useAudio'
 import { formatCoverUrl } from '@/utils/imageUrl'
 import { useLibraryStore } from '@/stores/modules/library'
-import { normalizeDurationMs } from '@/utils/transformers'
+import { transformSong } from '@/utils/transformers'
 
 const route = useRoute()
 const libraryStore = useLibraryStore()
@@ -17,6 +17,7 @@ const state = reactive({
   cover: '',
   lrc: [] as Array<{ time: number; text: string }>,
   loading: true,
+  rawSong: null as any,
 })
 
 const { play, pause, resume, setPlaylist, currentSong, isPlaying } = useAudio()
@@ -33,6 +34,7 @@ const load = async (id: string) => {
       (detailRes as any)?.data?.songs?.[0] ||
       (detailRes as any)?.data?.[0]
     if (song) {
+      state.rawSong = song
       state.name = song?.name || ''
       state.artist = Array.isArray(song?.ar)
         ? song.ar.map((a: any) => a.name).join(' / ')
@@ -40,7 +42,7 @@ const load = async (id: string) => {
           ? song.artists.map((a: any) => a.name).join(' / ')
           : ''
       state.album = song?.al?.name || song?.album?.name || ''
-      state.duration = normalizeDurationMs(song?.dt ?? song?.duration ?? 0)
+      state.duration = transformSong({ ...song, artists: song?.artists || song?.ar, al: song?.al || song?.album }).duration
       state.cover = song?.al?.picUrl || song?.album?.picUrl || ''
       if (route.query.autoplay === '1') {
         playCurrent()
@@ -65,16 +67,16 @@ const isCurrentPlaying = computed(
 )
 
 const playCurrent = () => {
-  const s = {
+  const s = transformSong({
+    ...(state.rawSong || {}),
     id: state.id,
     name: state.name,
     artist: state.artist,
     album: state.album,
-    // Song.duration 统一毫秒
-    duration: state.duration,
+    durationMs: state.duration,
     cover: state.cover,
     liked: libraryStore.isSongLiked(state.id),
-  }
+  })
   const isSameSong = String(currentSong.value?.id ?? '') === String(state.id)
   if (isSameSong) {
     if (isPlaying.value) {

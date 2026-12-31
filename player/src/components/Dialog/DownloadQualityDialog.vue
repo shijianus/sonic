@@ -45,7 +45,7 @@ const runProbe = async (song: any) => {
   if (!song || !song.id) return
 
   const songId = String(song.id)
-  const cached = getCachedProbeResult(songId)
+  const cached = getCachedProbeResult(song)
   if (cached) {
     probeResult.value = cached
     isProbing.value = false

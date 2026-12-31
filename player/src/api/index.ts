@@ -102,7 +102,7 @@ export const songUrlV1 = (params: {
   title?: string
   artist?: string
   level?: 'standard' | 'higher' | 'exhigh' | 'lossless' | 'hires' | 'jyeffect' | 'sky' | 'jymaster'
-}) => httpGet('/song/url/v1', params)
+}, signal?: AbortSignal) => httpGet('/song/url/v1', params, { signal })
 
 /** 检查音乐是否可用 */
 export const checkMusic = (params: { id: string; br?: number }) => httpGet('/check/music', params)

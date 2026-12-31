@@ -36,14 +36,14 @@ import { usePlayActions } from '@/composables/usePlayActions'
 import {
   transformBanners,
   transformPlaylists,
-  transformTopSongs,
+  transformSong,
+  transformHomeSongs,
   transformSongs,
   transformArtists,
   transformMVs,
   transformMVList,
   transformSearchSongs,
   extractArray,
-  normalizeDurationMs,
   type BannerData,
   type PlaylistData,
   type SongData,
@@ -56,7 +56,7 @@ import type { Song as StoreSong } from '@/stores/interface'
 
 const { t } = useI18n()
 const router = useRouter()
-const { play, pause, resume, setPlaylist, currentSong, isPlaying } = useAudio()
+const { play, pause, resume, setPlaylist, addSongs, beginDeferredPlayback, currentSong, isPlaying } = useAudio()
 const globalStore = useGlobalStore()
 const recommendStore = useRecommendStore()
 const toastStore = useToastStore()
@@ -77,12 +77,15 @@ const { banners, recommendPlaylists, hotSongs, artists, mvs, isLoading } = toRef
 const loadData = async () => {
   state.isLoading = true
   try {
-    const [bRes, pRes, sRes, aRes, mRes] = await Promise.allSettled([
+    const [bRes, pRes, aRes, mRes] = await Promise.allSettled([
       banner({ type: 0 }),
       topPlaylist({ order: 'hot', limit: 24 }),
-      topSong({ type: 0 }),
       topArtists({ limit: 16 }),
       personalizedMv({ limit: 12 }),
+      topSong({ type: 0 }).then(response => {
+        state.hotSongs = transformHomeSongs(response as Record<string, unknown>, 12)
+        if (state.hotSongs.length) state.isLoading = false
+      }),
     ])
 
     if (bRes.status === 'fulfilled' && bRes.value) {
@@ -122,9 +125,6 @@ const loadData = async () => {
       } catch {}
     }
 
-    if (sRes.status === 'fulfilled' && sRes.value) {
-      state.hotSongs = transformTopSongs(sRes.value as Record<string, unknown>, 12)
-    }
     if (aRes.status === 'fulfilled' && aRes.value) {
       state.artists = transformArtists(aRes.value as Record<string, unknown>, 16)
     }
@@ -286,19 +286,9 @@ const handlePlayAlbumDirectly = async (albumId: number | string, albumTitle?: st
   try {
     const res = await albumDetail({ id: Number(albumId) })
     const songs = extractArray(res as Record<string, unknown>, 'songs', 'data.songs')
-    let list: SongData[] = songs.map((s: any) => ({
-      id: s?.id || 0,
-      name: s?.name || '',
-      artist: Array.isArray(s?.ar)
-        ? s.ar.map((a: any) => a.name).join(' / ')
-        : Array.isArray(s?.artists)
-          ? s.artists.map((a: any) => a.name).join(' / ')
-          : '',
-      album: s?.al?.name || s?.album?.name || albumTitle || '',
-      albumId: s?.al?.id ?? s?.album?.id ?? Number(albumId),
-      duration: normalizeDurationMs(s?.dt ?? s?.duration ?? 0),
-      cover: s?.al?.picUrl || s?.album?.picUrl || '',
-      liked: false,
+    let list: SongData[] = songs.map((s: any) => transformSong({
+      ...s,
+      al: s?.al || { id: Number(albumId), name: albumTitle || '', picUrl: s?.album?.picUrl || '' },
     }))
 
     // 若曲目列表为空且有专辑名称，执行容错搜索补齐
@@ -346,14 +336,20 @@ const handlePlayBannerDirectly = async (item: BannerData, e?: Event) => {
     const storeSong: StoreSong = {
       id: Number(item.targetId),
       name: item.description || item.title || t('home.bannerSongFallback', { brand: BRAND_PRODUCT }),
-      artist: item.title || t('home.bannerArtistFallback', { brand: BRAND_PRODUCT }),
+      // Banner title is a category/type label, not a reliable artist name.
+      artist: '',
       cover: item.coverImgUrl,
       duration: 0,
+      source: 'netease',
+      platform: 'netease',
+      platformId: String(item.targetId),
     }
 
     setPlaylist([storeSong], 0)
     play(storeSong, 0)
-
+    // play 会更新播放代次；推荐只能追加到本次选择，不能重置队列或播放位置。
+    const ownsPlayback = beginDeferredPlayback()
+    let similar: StoreSong[] = []
     try {
       const simRes = await fetchRecommendSimilar(
         {
@@ -364,23 +360,12 @@ const handlePlayBannerDirectly = async (item: BannerData, e?: Event) => {
         },
         recommendStore.buildRequestHeaders(true)
       )
-      if (simRes?.tracks?.length > 0) {
-        const fullQueue: StoreSong[] = [
-          storeSong,
-          ...simRes.tracks.map((track: any) => ({
-            id: track.id,
-            name: track.name,
-            artist: track.artist,
-            album: track.album || '',
-            duration: track.duration || 0,
-            cover: track.cover || '',
-          })),
-        ]
-        setPlaylist(fullQueue, 0)
-      }
+      similar = simRes.tracks || []
     } catch (err) {
       console.warn('[Banner] Auto enrich queue warning:', err)
     }
+    if (!ownsPlayback()) return
+    if (similar.length) addSongs(similar)
 
     toastStore.show({
       message: t('home.bannerPlayingSingle', {

@@ -445,8 +445,11 @@ export default {
     trialEnded: 'The trial preview for this track has ended',
     switchedToFull: 'Automatically switched to full stream via {source}',
     playbackError: {
+      localRead: 'Could not read the local file. Try again.',
       network: 'Network error. Check your connection and try again.',
       source: 'This audio source is unavailable. Try another track.',
+      gateway: 'The music API returned no audio. Check the gateway configuration.',
+      blocked: 'Playback was blocked by the browser. Click Retry.',
       copyright: 'This track is unavailable due to copyright restrictions.',
       rateLimited: 'The music service is busy (rate limited). Please retry in a moment.',
       degraded: 'The music service is degraded. Please retry later.',

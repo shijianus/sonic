@@ -2,6 +2,7 @@
 import LazyImage from '@/components/Ui/LazyImage.vue'
 import { useAudio } from '@/composables/useAudio'
 import type { Song } from '@/stores/interface'
+import { samePlaybackSong, songPlaybackKey } from '@/utils/audioUtils'
 import { formatDurationOrDash } from '@/utils/time'
 import { formatCoverUrl } from '@/utils/imageUrl'
 import { useI18n } from 'vue-i18n'
@@ -30,11 +31,7 @@ const emit = defineEmits<{
 
 const { currentSong, isPlaying } = useAudio()
 
-const isCurrent = (s: Song) => {
-  const cur = currentSong.value
-  if (!cur) return false
-  return String(s.id) === String(cur.id)
-}
+const isCurrent = (song: Song) => samePlaybackSong(song, currentSong.value)
 
 const handleClick = (_song: Song, i: number) => {
   if (props.context === 'queue') {
@@ -137,7 +134,7 @@ const getQualityBadgeInfo = (song: Song) => {
   <div v-else class="overflow-hidden py-2">
     <button
       v-for="(song, index) in songs"
-      :key="song.id"
+      :key="songPlaybackKey(song)"
       type="button"
       :data-testid="`song-row-${song.id ?? index}`"
       class="song-item-compact group flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-all duration-200"
