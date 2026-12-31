@@ -47,6 +47,23 @@ test('mobile official charts: 25 entries wrap vertically with no horizontal caro
   expect(geometry!.clipped).toBe(0)
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(1)
 
+  const scrollbar = page.getByRole('scrollbar', { name: 'Official charts:', exact: true })
+  await expect(scrollbar).toBeVisible()
+  await scrollbar.focus()
+  await scrollbar.press('End')
+  await expect.poll(() => scroller.evaluate(element => element.scrollTop)).toBeGreaterThan(100)
+  await scrollbar.press('Home')
+  await expect.poll(() => scroller.evaluate(element => element.scrollTop)).toBe(0)
+  const thumb = await scrollbar.locator('.filter-scroll-thumb').boundingBox()
+  const track = await scrollbar.boundingBox()
+  expect(thumb).not.toBeNull()
+  expect(track).not.toBeNull()
+  await page.mouse.move(thumb!.x + thumb!.width / 2, thumb!.y + thumb!.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(track!.x + track!.width / 2, track!.y + track!.height - 2, { steps: 8 })
+  await page.mouse.up()
+  await expect.poll(() => scroller.evaluate(element => element.scrollTop)).toBeGreaterThan(100)
+
   const heights: number[] = []
   for (const name of ['Trending', 'New Songs', 'Official Charts']) {
     await page.getByRole('button', { name, exact: true }).first().click()
@@ -92,6 +109,6 @@ test('mobile artist filters keep stable touch targets and let users reach and re
   await expect(region.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(initials.getByRole('button', { name: 'Hot', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect.poll(() => initials.evaluate(element => element.scrollLeft)).toBe(0)
-  expect(await initials.evaluate(element => getComputedStyle(element).scrollbarWidth)).not.toBe('none')
+  await expect(page.getByRole('scrollbar', { name: 'Initial:', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: /Laufey/ })).toBeVisible()
 })
