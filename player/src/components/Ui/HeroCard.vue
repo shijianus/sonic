@@ -354,17 +354,6 @@ const handleMouseLeave = () => {
         {{ formatCount(playCount) }}
       </div>
 
-      <!-- 底部信息 -->
-      <div class="absolute right-0 bottom-0 left-0 p-2.5">
-        <p class="line-clamp-2 text-xs leading-tight font-medium text-white">
-          {{ title }}
-        </p>
-        <div v-if="trackCount" class="mt-1.5 flex items-center gap-1.5 text-[11px] text-white/70">
-          <span class="icon-[mdi--music-note] h-3 w-3" />
-          <span>{{ t('commonUnits.songs', { count: trackCount }) }}</span>
-        </div>
-      </div>
-
       <!-- 悬停播放按钮 -->
       <div
         class="hero-hover-play absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 backdrop-blur-[2px] transition-all duration-300 group-hover:opacity-100"
@@ -380,6 +369,13 @@ const handleMouseLeave = () => {
           <span v-else-if="isPlaying" class="icon-[mdi--pause] h-6 w-6 text-white" />
           <span v-else class="icon-[mdi--play] h-6 w-6 text-white" />
         </button>
+      </div>
+    </div>
+    <div class="mt-2 min-w-0">
+      <p class="wrap-anywhere whitespace-normal text-xs leading-tight font-medium text-primary">{{ title }}</p>
+      <div v-if="trackCount" class="mt-1.5 flex items-center gap-1.5 text-[11px] text-secondary">
+        <span class="icon-[mdi--music-note] h-3 w-3" />
+        <span>{{ t('commonUnits.songs', { count: trackCount }) }}</span>
       </div>
     </div>
   </a>

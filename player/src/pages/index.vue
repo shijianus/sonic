@@ -648,7 +648,7 @@ onMounted(() => {
           </div>
           <div
             v-scroll-in="{ stagger: true, staggerDelay: 0.03 }"
-            class="grid grid-cols-4 gap-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 xl:grid-cols-12"
+            class="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-4"
           >
             <ArtistCard
               v-for="artist in artists.slice(0, 12)"

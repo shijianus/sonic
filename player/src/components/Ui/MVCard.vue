@@ -370,12 +370,6 @@ const handleClick = async (event: MouseEvent) => {
         </div>
       </div>
 
-      <!-- 底部信息 -->
-      <div class="absolute right-0 bottom-0 left-0 p-3">
-        <p class="truncate text-sm font-medium text-white">{{ name }}</p>
-        <p class="mt-0.5 truncate text-[11px] text-white/70">{{ artist }}</p>
-      </div>
-
       <!-- 悬停时的彩色边框动画 -->
       <div
         class="absolute inset-0 rounded-2xl opacity-0 transition-opacity duration-300 group-hover:opacity-100"
@@ -386,6 +380,10 @@ const handleClick = async (event: MouseEvent) => {
           padding: 2px;
         "
       />
+    </div>
+    <div class="mt-2 min-w-0">
+      <p class="wrap-anywhere whitespace-normal text-sm font-medium text-primary">{{ name }}</p>
+      <p class="mt-0.5 wrap-anywhere whitespace-normal text-[11px] text-secondary">{{ artist }}</p>
     </div>
   </a>
 </template>

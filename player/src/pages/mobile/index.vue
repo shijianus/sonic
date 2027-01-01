@@ -454,7 +454,7 @@ const handleBannerClick = (item: BannerData) => {
               v-for="pl in playlists"
               :key="pl.id"
               :to="`/playlist/${pl.id}`"
-              class="group"
+              class="group min-w-0"
             >
               <div class="playlist-cover relative mb-2 aspect-square overflow-hidden rounded-xl">
                 <LazyImage
@@ -479,7 +479,7 @@ const handleBannerClick = (item: BannerData) => {
                   </div>
                 </div>
               </div>
-              <p class="playlist-name line-clamp-2 leading-tight">{{ pl.name }}</p>
+              <p class="playlist-name wrap-anywhere whitespace-normal leading-tight">{{ pl.name }}</p>
             </router-link>
           </div>
         </section>
@@ -509,7 +509,7 @@ const handleBannerClick = (item: BannerData) => {
                   imgClass="h-full w-full object-cover"
                 />
               </div>
-              <span class="artist-name w-16 truncate text-center text-[11px]">{{
+              <span class="artist-name w-24 wrap-anywhere whitespace-normal text-center text-[11px]">{{
                 artist.name
               }}</span>
             </router-link>
@@ -546,7 +546,7 @@ const handleBannerClick = (item: BannerData) => {
             </router-link>
           </div>
           <div class="grid grid-cols-2 gap-3">
-            <router-link v-for="mv in mvs" :key="mv.id" :to="`/mv-player/${mv.id}`" class="group">
+            <router-link v-for="mv in mvs" :key="mv.id" :to="`/mv-player/${mv.id}`" class="group min-w-0">
               <div class="mv-cover relative aspect-video overflow-hidden rounded-xl">
                 <LazyImage
                   :src="formatCoverUrl(mv.cover, { size: 320 })"
@@ -569,10 +569,10 @@ const handleBannerClick = (item: BannerData) => {
                     <span class="icon-[mdi--play] text-primary h-5 w-5"></span>
                   </div>
                 </div>
-                <div class="absolute right-0 bottom-0 left-0 p-2">
-                  <p class="text-primary truncate text-xs font-medium">{{ mv.name }}</p>
-                  <p class="text-primary/60 truncate text-[11px]">{{ mv.artist }}</p>
-                </div>
+              </div>
+              <div class="mt-2 min-w-0">
+                <p class="text-primary wrap-anywhere whitespace-normal text-xs font-medium">{{ mv.name }}</p>
+                <p class="text-primary/60 wrap-anywhere whitespace-normal text-[11px]">{{ mv.artist }}</p>
               </div>
             </router-link>
           </div>
