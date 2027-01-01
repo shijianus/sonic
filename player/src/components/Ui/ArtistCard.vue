@@ -195,7 +195,7 @@ const handleMouseLeave = () => {
       </div>
     </div>
     <span
-      class="text-primary/70 group-hover:text-primary w-full truncate text-center text-xs transition-colors"
+      class="text-primary/70 group-hover:text-primary w-full wrap-anywhere whitespace-normal text-center text-xs transition-colors"
     >
       {{ name }}
     </span>
