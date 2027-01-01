@@ -1,4 +1,8 @@
-@import 'tailwindcss';
+@import 'tailwindcss' source(none);
 @import './glass.css';
+
+/* Keep checkout and source-archive builds independent of surrounding files. */
+@source '../';
+@source '../../index.html';
 
 @plugin '@iconify/tailwind4';
