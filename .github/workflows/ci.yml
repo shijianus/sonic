@@ -134,6 +134,9 @@ jobs:
       - name: Player production dependency audit
         run: pnpm --dir player audit --prod --audit-level=high
 
+      - name: Sidecar production dependency audit
+        run: npm --prefix ncm-sidecar audit --omit=dev --audit-level=high
+
       - name: Generate CycloneDX dependency inventory
         run: npm run sbom
 

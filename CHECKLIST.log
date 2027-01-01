@@ -1,154 +1,25 @@
-# Sonic 2.2.0 | Work 公測交接單 | 2026-12-31 F01–F03 續作
-# 決策 HOLD / NO-GO；需求範圍先凍結，制品尚未 FROZEN；未發布、未簽字。
-# 基線 rc/sonic-20261031 / f64cb4a14a92c552b5b4f2f95e00851dd9f40208 + 現場變更。
-# 本節是唯一執行佇列。事實及證據見 REPORTS.md；完整驗收標準、責任及停止協議見 PLAN.md。
-# 狀態：[x] 本機紀錄已取得（不等於放行） [!] 阻斷 [~] 部分證據 [ ] 未驗收 [>] 只交發布負責人。
-# 後續對話從 F01 讀起，只處理已解鎖的 ID；不整輪重審、不排程、不自動重跑或部署。
-# 本輪只補 F01 待審資料與 F03 收件缺口；F02 沿用既有本機 PASS，其他工作包保留原狀態。
+# Sonic 2.2.0 | 冻结验收项目索引 | 2027-01-01
+# 本文件定义发布包必须保留的验收项目，不重复存储易过时的执行状态。
+# 本次实际 PASS / FAIL / BLOCKED、完整 CHECKLIST、建议与远端证据统一见仓库 REPORTS.md。
+# 发布源码包可能不含 REPORTS.md；验收人应同时保存仓库中对应审计报告和外部原始证据。
+# 原 2026-12-31 执行队列已归档到本机 reports/audit-current/review/CHECKLIST-before.log。
+# 用户本次明确授权使用已有权限推送 GitHub、部署 Cloudflare 预览并做公网核验。
+# 该授权不替代生产门禁证据、真实授权媒体、发布签署或稳定 Staging 验收。
 
-=== 既有已取得：非本輪重跑，不以舊版成績抵扣 ===
-[x] E01 | 75 個既有修改 + 10 個未追蹤檔；型別及 lint exit 0。未整理或提交使用者工作樹。
-[x] E02 | release-inputs 原生校驗舊 dist 退出 1：Source digest mismatch。禁止提升 d39221d 的歷史包。
-[x] E03 | 原生 copyReleaseInputs 複製 483 項，兩份摘要相同，但 gateway 配置不存在。見 F02。
-[x] E04 | 合約單測 56/56、播放後端 40 個獨立用例、Player 單工 200/200；告警 stub fullGate=false。
-[~] E05 | 播放專項原命令 exit 1（4 個 worker 逾時）；單工通過不改原結果。Engine 本機 HTTP 12 項通過，非真實環境。
-# E06 | 瀏覽器、聯調及成品證據以 REPORTS.md 本次實測章為準。任何先前時間戳或異版截圖不得作為驗收。
+F01 | 输入身份 | 明确分支和完整 SHA；保留用户原有工作；只提交本次审定文件。
+F02 | 可重建包 | 两份主锁档及 Sidecar 锁档；发布白名单；归档摘要；空目录解包验证；锁档还原与重建。
+F03 | 工具与执行 | Node 22.22.2 / pnpm 10.34.5 / Playwright 1.56.1；记录发现清单、执行清单、真实退出码、跳过和重试。
+F04 | 配置一致 | 明确来源白名单、访问模式、桥接来源、Engine/Pages 配置及文档边界。
+L01 | 代码与依赖 | 根/Player 类型和 lint；完整根测试、Player 单元；Gateway/Auth/Cover/Engine；三个依赖域审计。
+L02 | 视觉与操作 | 1440/820/390/360px，亮/暗主题；长名称无省略；Tab 控制区稳定；滑块可见且可拖动/键盘操作；按钮不被裁切且有名称。
+L02a | 实际媒体 | 搜索、媒体 GET、WAV 解码、暂停、Seek、继续、切歌、音质切换、收藏重载、本地导入和队列刷新。
+L02b | 故障恢复 | 请求迟到/取消/超时；403/404/429/503；跨页清除和数据隔离；不得假成功或错播。
+L03 | 运行与成品 | Frontend/Engine 构建；Pages 树；鉴权；Range 206/416；SQLite 重启、删除和恢复；DO 邀请及限流；限定本机负载与告警。
+H01 | 远端预览 | GitHub ref 与候选 SHA；实际 CI；Cloudflare 不可变预览 URL；clean manifest、sourceDigest、制品摘要；公网 HTTP 与真实浏览器。
+S01 | 邀请制 | 远端持久单次邀请、撤销/退出重放拒绝、分布式 fail-closed 限流与数据隔离证据。
+S02 | 生产实证 | 授权音源和歌词、真实 OAuth、镜像/数据回滚、生产负载/告警、真机/辅助技术验收。
+S03 | 签署与同制品 | Preview → 稳定 Staging → Production 的同制品身份、两阶段验收与独立签署。
+P01 | 生产决定 | 所有必要生产门禁 PASS 后由现有部署脚本预检；失败保持 NO-GO，不绕过检查。
 
-=== F｜凍結前修正；禁止提交、清理或發布，除非另獲授權 ===
-[!] F01 | f64cb4a + Work 工作樹 | BLOCKED | 修改前 87 個追蹤修改、21 個未追蹤路徑；已整理 97 個原變動發布輸入及本輪增量的逐項待審清單。兩份鎖檔、LF 宣告及 Git index 留存比對，未替維護人批准、暫存或提交。 | reports/release-readiness/evidence/2026-12-31-f01-f03-followup/{baseline.json,F01-REVIEW.md,preservation.json} | Work／版本維護人，2026-12-31 | 維護人批准最終清單、乾淨 checkout 及完整新 SHA；以下 11 個未追蹤發布輸入均待審。
-    .nvmrc、vitest.config.ts、scripts/check-playback-run.mjs
-    player/e2e/gateway/local-playback.spec.ts 及 local-playback.responsive.spec.ts
-    player/e2e/specs/playback-recovery.spec.ts、player/playwright.gateway.config.ts
-    player/tests/{homeLibraryPlayback,playbackRecovery,qualityProbe}.test.ts、tests/playable-stream-recovery.test.ts
-    scratch/probe-20261222/ 下另 2 個檔僅由維護人處理，不執行、不自動加入制品。
-[x] F02 | f64cb4a + 2026-12-31-work 診斷輸入／Work | PASS（既有本機範圍） | 白名單、缺件拒包、空目錄解包、離線重建及 gateway 6 例已有證據，本輪未重做。 | REPORTS.md §2.2 BLD1–BLD4；reports/release-readiness/evidence/2026-12-31-work/ | 打包維護人／Work，2026-12-31 核對 | 正式凍結後依新 SHA 完成必要同版驗收，不提升診斷包。
-[!] F03 | f64cb4a + 本輪隔離診斷輸入／Work | FAIL | 已補逐例收件、錯誤退出、PNG 核實、失敗計數及原始日誌拒收；契約 33/33、根播放 40/40。Mock 126/127、exit 1（F03-M01）；gateway 6/6、原 exit 0，但有 Playwright Internal error，最終收件 exit 1（F03-G01）。不放寬斷言、不重跑瀏覽器。Node 24.22.1、npm 11.9.0、pnpm 10.34.5。 | reports/release-readiness/evidence/2026-12-31-f01-f03-followup/{F03-M01.json,F03-G01.json,collector-contract-complete.json} | Work／CI，2026-12-31 17:04 | 解決兩個具體缺口，只驗受影響案例及依賴；另須 Node 22.22.2、匹配 Linux Chromium、Docker 實跑及 F01 批准 SHA，未跑 job 不能標綠。
-[ ] F04 | 前端＋發布負責人 | 審定內建第一方橋接來源，統一設定、測試與發布手冊。以持久邀請取代歷史內測流程作為正式門檻。
-
-=== L｜Work 只驗收同一候選，僅 loopback、合成資料；禁止外部帳戶、網域、隧道或遠端部署 ===
-[~] L01 | 開發 | 受支援環境、隔離單一輸入；型別、lint、離線合約、播放專項、Player 全套、告警自測均退出 0，無 worker 錯誤、重複計數或不明漏跑。
-[~] L02 | QA | 當次 Mock＋本機 Pages 分開驗；桌面及 360×800、390×844 真瀏覽器截圖；媒體時間、拖動、暫停、切換、取消、歌詞、長標題、捲軸和 Tab 穩定有憑據。測完關閉服務。
-[~] L03 | 發布工程 | 同一乾淨 SHA 建置前端及 Engine、Pages tree、SQLite 恢復、Edge、合成本機 P95 < 2 s；核對發版索引、制品摘要和獨立 archive SHA-256，dirty=false 且 baseCommit=HEAD。全過只標可移交。
-
-=== 以下為外部交接條件，Work 不執行 ===
-[>] H01 | 發布負責人 | 同版 CI＋Docker 通過；隔離 Preview → 穩定 Staging 保留同一 dist/，inviteGateBlockers 必須為空。
-[>] S01 | 運維＋身分 | Pages 持久邀請及限流各自獨立綁定、環境隔離；核銷、登出撤銷、拒絕共用快取與存儲故障門檻通過。Engine SQLite 不替代 Pages。
-[>] S02 | 驗收人 | 七項 productionChecks：OAuth、授權播放與 Seek、歌詞、鏡像與 SQLite 雙向回滾、容量和真實告警、真機和無障礙、發布人批准；另交每個生產來源的 sourceAcceptance。
-[>] S03 | 發布負責人 | 兩階段各 ≥12 個不重名成功檢查＋穩定環境完整探針、身份及七項＋逐源 SHA-256 記錄；審核簽署，僅存倉庫外。
-[>] P01 | 發布負責人 | 所有前置 PASS 後取得正式預檢 GO 及人工批准；僅限獲批制品、範圍及名額。上線後核驗成功才結案，邀請不自動轉公開。
-
-=== STOP｜有限收件與終止 ===
-1. 任一硬項非 PASS、摘要／版本不符、輸入改變、證據缺漏：HOLD；記第一個原因、責任及解除條件，停止提升。
-2. 只剩外部證據：WAIT_OWNER 並結束。新證據只核對對應 ID；輸入變更另立候選。不得用重跑洗掉原失敗。
-3. 上線核驗失敗、健康 503、不可寫、5xx > 2%、核心 P95 持續惡化、授權異常或 206 錯位：值班人立即停量，按 docs/RUNBOOK-ROLLBACK.md §4 回退。無相容鏡像＋資料及撤銷保證則維持暫停。
-4. 紀錄：ID | 候選/環境 | PASS/FAIL/BLOCKED/NOT RUN | 實測 vs 預期 | 證據 | 責任/時間 | 解鎖條件。
-5. CHECKLIST.log 會進入 sourceDigest。凍結後禁止在候選內補勾；簽名和狀態變更寫到倉庫外、綁定制品的驗收記錄。已決策且移交即 CLOSED。
-
-######################################################################
-# 以下為 2026-11-05 歷史基線及 Epomail 待辦，保留供比對，非第二份任務或當期放行證明。
-# 其中對簽名邀請、橋接與來源的舊敘述不得凌駕 2026-12-29 門檻；歷史遠端事項不授權 Work 操作。
-######################################################################
-# Sonic 交付后真实环境验收与管理补齐清单
-# 文件：CHECKLIST.log
-# 生成：2026-11-05
-# 说明：本文件记录“本地无法替代、必须在真实环境执行”的验收项，以及明确延后到 Epomail 统一管理后台的功能。
-# 状态图例：[x] 已完成（本地自动化）  [ ] 待真实环境执行  [~] 部分完成/有限制
-
-======================================================================
-0. 负责人指令与范围（2026-11-05）
-======================================================================
-[x] 项目负责人直接授权 Sonic 使用以下内容来源，不再以 PENDING_CONFIRMATION 阻断功能：
-    netease / qq / kugou / kuwo / amll / lrclib
-[ ] 正式版权/平台授权文件、授权范围、有效期、联系人由项目方归档（Sonic 代码不伪造法律文件）。
-[x] GDStudio / Lyriva / Unblock 仍为 PROHIBITED（代码硬关闭，任何环境变量不能开启）。
-[ ] 远端重构：本地修复提交后，在远端仓库/CI 重新执行完整门禁并完成重构评审。
-[ ] 管理后台：当前 Sonic 侧只保留最小运维能力，完整管理员后台统一交由 Epomail 开发。
-
-======================================================================
-1. 真实环境音乐播放 / 歌词 / 展示同步验收（必须在 staging/生产执行）
-======================================================================
-[ ] 真实 NetEase 音频：/api/music/stream 返回 200/206，Range/Seek 正常，进度条与音频实际时间一致。
-[ ] 真实 QQ/Kugou/Kuwo 回退：至少一个备用源可解析并播放；失败时返回机器可读错误，不静默卡死。
-[ ] 播放器展示同步：底部播放器/全屏播放器的标题、歌手、封面、专辑与当前音频一致。
-[ ] 歌词同步：歌词来源与当前 trackId 强绑定；切歌后歌词立即切换，不残留上一首。
-[ ] 逐字歌词：若来源返回逐字时间轴，高亮随 currentTime 推进；无逐字时回退到行级 LRC。
-[ ] 移动端：390x844、360x800 下播放、暂停、下一首、歌词页、封面展开均正常，无横向溢出。
-[ ] 弱网/超时：上游挂起时有明确超时与重试，不出现无限 loading。
-[ ] 真实封面：封面代理只允许白名单域名，SVG/HTML 不落同源；图片失败有回退。
-[ ] 记录：日期、环境、音源、歌曲 ID、结果、截图/日志链接。
-
-======================================================================
-2. Cloudflare Pages / Engine 部署与管理验收
-======================================================================
-[ ] Pages 项目已绑定自定义域名与 HTTPS；`/release.json`、`X-Sonic-Release` 与构建 manifest 一致。
-[ ] Pages 环境变量已设置：SONIC_ENV=production、SONIC_ACCESS_MODE=open|invite、
-    SONIC_CONTENT_POLICY=strict-allowlist、SONIC_ALLOWED_SOURCES=netease,qq,kugou,kuwo,amll,lrclib。
-[ ] Pages 已绑定 SONIC_RATE_LIMIT_BUCKETS 到 SonicRateBucket，并设置 SONIC_REQUIRE_DISTRIBUTED_RATE_LIMIT=1；
-    未绑定时 API 必须 fail-closed（503），不得退化为无管理的 isolate 内存限流。
-[ ] Engine 通过 Tunnel 暴露，SONIC_ENGINE_SECRET / SONIC_ENGINE_IDENTITY_SECRET / SONIC_SECRET 均 >=32 字符且互不复用。
-[ ] Engine 数据卷可持久化：recommend/account/access SQLite 重启后数据仍可读。
-[ ] 部署后执行 npm run verify:deployed <url>，release/contentPolicy/access/health 全部 ok。
-[ ] 回滚：按 docs/RUNBOOK-ROLLBACK.md 演练一次，确认上一版本可恢复。
-[ ] 日志与告警：5xx、P95、SQLite 降级、授权阻断、限流降级可观测并投递到真实接收端。
-[ ] 滥用控制：匿名/API Key/Engine 分档限流生效；邀请码不能无限兑换（Engine SQLite 单次使用）。
-[ ] 管理入口：当前仅 env + health + revoke CLI；完整后台见第 4 节（待 Epomail）。
-
-======================================================================
-3. 邀请制公测 / 访问控制真实链路
-======================================================================
-[ ] 邀请表单：错误码 → 正确码 → 设置 HttpOnly Cookie → 刷新仍授权 → 退出清除。
-[ ] 无效/过期/撤销邀请码均 401/403，响应不回显原始码。
-[ ] 邀请码 >=16 字符；Engine SQLite 下同一码只能兑换一次。
-[ ] 撤销：npm run revoke:invite -- <access.sqlite> <code> 后立即不可兑换；轮换 SONIC_ACCESS_SECRET 使旧会话失效。
-[~] 历史说明已更新：短 TTL 签名模式不是公测验收路径。当前 Pages 必须使用独立的持久邀请绑定，核销和撤销要求见 S01。
-[ ] OAuth：真实 EpoMail 登录、PKCE、回调、退出、API Key 生命周期通过。
-[ ] 未登录/未兑换时，业务 API、/proxy、/palette 被拒绝；邀请与 OAuth 生命周期接口可达。
-
-======================================================================
-4. Epomail 统一管理后台（当前 Sonic 侧不实现，待统一开发补齐）
-======================================================================
-[ ] 管理员身份与 RBAC：管理员登录、角色、权限、审计；不得复用 Engine Secret 作为人类后台密码。
-[ ] 音源管理：按 source 开关、allowlist 编辑、生效状态展示；变更需审计与二次确认。
-[ ] 邀请管理：批量生成、导出、单次/次数限制、过期、撤销、使用记录。
-[ ] 用户与配额：账号查询、封禁/解封、匿名 ID 治理、每用户/每 IP 配额、套餐/计费（如需要）。
-[ ] 滥用治理：异常流量、刷流、批量抓取、盗链检测；自动限速/封禁与人工复核。
-[ ] 运营看板：请求量、5xx、P50/P95、缓存命中、上游失败、授权阻断、限流降级、告警历史。
-[ ] 内容合规：来源授权状态、下架/屏蔽、版权投诉处理流程与留痕。
-[ ] 发布管理：releaseId/sourceDigest、部署审批、灰度、回滚、健康五元组。
-[ ] 数据治理：账号数据导出/删除、日志保留期、隐私请求（与 EpoMail 身份体系统一）。
-[ ] 安全：CSRF、CORS、管理端限流、会话撤销、操作审计、最小权限。
-[ ] 说明：以上为后续 Epomail 统一开发项；Sonic 当前仅保证“可观测、可限流、可撤销、可回滚”，不提供完整人类管理后台。
-
-======================================================================
-5. 远端重构 / CI 验收（本地交付后执行）
-======================================================================
-[ ] 提交当前工作树；确认 git status clean。
-[ ] clean tree 执行 npm ci、pnpm --dir player install --frozen-lockfile。
-[ ] npm run typecheck && npm run lint && npm test。
-[ ] pnpm --dir player test；E2E_CHANNEL=chrome pnpm --dir player e2e（含官方榜与 CSP）。
-[ ] npm run build && npm run build:engine；确认 dist/release.json dirty=false。
-[ ] npm run verify:pages-deploy；CI Docker job（production profile）通过。
-[ ] 真实 Pages→Tunnel→Engine staging 全链路。
-[ ] 远端重构评审：目录/模块拆分、镜像构建、E2E mock 与真实网关隔离。
-[~] 历史桥接描述已失效：当前已有显式来源集合；内建第一方来源、配置和验收文案按 F04 对齐。
-
-======================================================================
-6. 当前本地已验证（供真实环境对照）
-======================================================================
-[x] npm test 626/626（jiti 200 + Vitest 163 + beta 263）通过。
-[x] Player 单测 127/127。
-[x] 浏览器 E2E 87/87（mock 网关 + 合成 WAV；含桌面/移动官方榜、CSP、播放/歌词/展示同步）。
-[x] 同步截图：reports/release-readiness/evidence/2026-11-05-audit/desktop-chromium-playback-lyrics-sync.png
-[x] typecheck / lint / build / build:engine / verify:pages-deploy / observability / load 通过。
-[x] 生产内容策略：直接授权后 readiness 通过；PROHIBITED 源仍关闭。
-[x] 生产 profile 启动探针：strict-allowlist + 六个已授权源，health ok=true，effectiveSources 完整。
-[x] 部署后验证脚本自测 2/2；撤销 CLI 实测 revoked:true。
-[x] 官方榜桌面无重叠、无截断、Tab 高度稳定；移动端纵向换行 + 可见滚动条。
-[ ] 以上均不代表真实商业音源、真实 OAuth、真实 CDN、真实容量或真实管理后台通过。
-
-======================================================================
-7. 签字
-======================================================================
-项目负责人（授权/发布）：____________________  日期：__________
-运维/真实环境验收：____________________      日期：__________
-Epomail 管理后台负责人：____________________  日期：__________
+# 本地测试服务只监听 loopback，执行结束关闭。公网只验证已授权的隔离预览。
+# 自有合成 WAV 的通过不代表商业音源、账号登录或生产容量已经验收。

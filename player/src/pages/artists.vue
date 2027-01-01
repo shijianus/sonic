@@ -282,8 +282,8 @@ onBeforeUnmount(() => {
     <!-- 顶部控制与专属搜索区 -->
     <div class="glass-card mx-1 sm:mx-2 mt-1 mb-3 shrink-0 p-3 sm:p-4 transition-all">
       <!-- 第一栏：板块标题与专属搜索框 -->
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-white/5">
-        <div class="flex items-center gap-2.5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-white/5">
+        <div class="flex shrink-0 items-center gap-2.5">
           <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/20 text-sky-400">
             <span class="icon-[mdi--account-music] h-5 w-5" />
           </div>
@@ -293,8 +293,8 @@ onBeforeUnmount(() => {
         </div>
 
         <!-- 专属搜索框容器 -->
-        <div class="flex items-center gap-2 w-full md:w-auto">
-          <div class="relative flex-1 md:w-80 group">
+        <div class="flex min-w-0 items-center gap-2 w-full lg:w-auto">
+          <div class="relative min-w-0 flex-1 lg:w-80 group">
             <span
               class="icon-[mdi--magnify] absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-primary/40 transition-colors group-focus-within:text-sky-400"
             />
@@ -318,6 +318,7 @@ onBeforeUnmount(() => {
 
           <button
             class="shrink-0 flex items-center gap-1.5 rounded-full bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/30 px-3.5 py-1.5 text-xs font-medium text-sky-400 transition-all active:scale-95 cursor-pointer"
+            :aria-label="t('common.search.label')"
             @click="triggerSearch()"
           >
             <span class="icon-[mdi--magnify] h-3.5 w-3.5" />
@@ -327,6 +328,7 @@ onBeforeUnmount(() => {
           <button
             v-if="searchState.isSearching"
             class="shrink-0 flex items-center gap-1 rounded-full bg-white/10 hover:bg-white/15 border border-white/10 px-3 py-1.5 text-xs text-primary/80 transition-all cursor-pointer"
+            :aria-label="t('artists.backToBrowse')"
             @click="clearSearch"
           >
             <span class="icon-[mdi--arrow-left] h-3.5 w-3.5" />
