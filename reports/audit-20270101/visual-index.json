@@ -1,0 +1,38 @@
+{
+  "checkedAt": "2027-01-01T16:33:21.746Z",
+  "applicationCommit": "f85c2814d83e3d53b57a944eb8f52e4b9d2bb9d2",
+  "matrix": [
+    "visual/artists-1440-dark.png",
+    "visual/artists-1440-light.png",
+    "visual/artists-360-dark.png",
+    "visual/artists-360-light.png",
+    "visual/artists-390-dark.png",
+    "visual/artists-390-light.png",
+    "visual/artists-820-dark.png",
+    "visual/artists-820-light.png",
+    "visual/artists-result-1440-dark.png",
+    "visual/artists-result-1440-light.png",
+    "visual/artists-result-360-dark.png",
+    "visual/artists-result-360-light.png",
+    "visual/artists-result-390-dark.png",
+    "visual/artists-result-390-light.png",
+    "visual/artists-result-820-dark.png",
+    "visual/artists-result-820-light.png",
+    "visual/charts-1440-dark.png",
+    "visual/charts-1440-light.png",
+    "visual/charts-360-dark.png",
+    "visual/charts-360-light.png",
+    "visual/charts-390-dark.png",
+    "visual/charts-390-light.png",
+    "visual/charts-820-dark.png",
+    "visual/charts-820-light.png"
+  ],
+  "home": [
+    "home/home-artists-1024.png",
+    "home/home-artists-1440.png",
+    "home/home-artists-360.png",
+    "home/home-artists-390.png",
+    "home/home-artists-820.png"
+  ],
+  "review": "Matrix and home samples visually reviewed; artist result captures follow actual scrolling and check clipping ancestors."
+}

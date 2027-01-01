@@ -1,0 +1,16 @@
+{
+  "checkedAt": "2027-01-01T16:19:33.634Z",
+  "sourceDigest": "257a424451ced8cc4b3aa3bdffec66f99c3c874aa8eef13dd4acdacd0d150f7c",
+  "fileCount": 493,
+  "rawDifferences": [],
+  "dist": {
+    "candidateFiles": 286,
+    "extractedFiles": 286,
+    "differences": []
+  },
+  "dist-server": {
+    "candidateFiles": 2,
+    "extractedFiles": 2,
+    "differences": []
+  }
+}

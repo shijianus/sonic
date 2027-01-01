@@ -1,0 +1,205 @@
+{
+  "ok": true,
+  "samples": [
+    {
+      "width": 1440,
+      "theme": "light",
+      "charts": {
+        "overflow": 0,
+        "scrollbar": "none",
+        "height": 104,
+        "selected": "云音乐说唱榜 · 第25个榜单名称完整展示测试",
+        "clipped": 0
+      },
+      "artists": {
+        "overflow": 0,
+        "theme": "light"
+      },
+      "nameBounds": {
+        "top": 488,
+        "bottom": 568,
+        "height": 900,
+        "ellipsis": "clip",
+        "clippers": [],
+        "overflow": 0,
+        "visibleAtCenter": true
+      },
+      "errors": []
+    },
+    {
+      "width": 1440,
+      "theme": "dark",
+      "charts": {
+        "overflow": 0,
+        "scrollbar": "none",
+        "height": 104,
+        "selected": "云音乐说唱榜 · 第25个榜单名称完整展示测试",
+        "clipped": 0
+      },
+      "artists": {
+        "overflow": 0,
+        "theme": "dark"
+      },
+      "nameBounds": {
+        "top": 488,
+        "bottom": 568,
+        "height": 900,
+        "ellipsis": "clip",
+        "clippers": [],
+        "overflow": 0,
+        "visibleAtCenter": true
+      },
+      "errors": []
+    },
+    {
+      "width": 820,
+      "theme": "light",
+      "charts": {
+        "overflow": 0,
+        "scrollbar": "none",
+        "height": 104,
+        "selected": "云音乐说唱榜 · 第25个榜单名称完整展示测试",
+        "clipped": 0
+      },
+      "artists": {
+        "overflow": 0,
+        "theme": "light"
+      },
+      "nameBounds": {
+        "top": 564.5,
+        "bottom": 704.5,
+        "height": 900,
+        "ellipsis": "clip",
+        "clippers": [],
+        "overflow": 0,
+        "visibleAtCenter": true
+      },
+      "errors": []
+    },
+    {
+      "width": 820,
+      "theme": "dark",
+      "charts": {
+        "overflow": 0,
+        "scrollbar": "none",
+        "height": 104,
+        "selected": "云音乐说唱榜 · 第25个榜单名称完整展示测试",
+        "clipped": 0
+      },
+      "artists": {
+        "overflow": 0,
+        "theme": "dark"
+      },
+      "nameBounds": {
+        "top": 564.5,
+        "bottom": 704.5,
+        "height": 900,
+        "ellipsis": "clip",
+        "clippers": [],
+        "overflow": 0,
+        "visibleAtCenter": true
+      },
+      "errors": []
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "charts": {
+        "overflow": 0,
+        "scrollbar": "none",
+        "height": 104,
+        "selected": "云音乐说唱榜 · 第25个榜单名称完整展示测试",
+        "clipped": 0
+      },
+      "artists": {
+        "overflow": 0,
+        "theme": "light"
+      },
+      "nameBounds": {
+        "top": 645,
+        "bottom": 693,
+        "height": 844,
+        "ellipsis": "clip",
+        "clippers": [],
+        "overflow": 0,
+        "visibleAtCenter": true
+      },
+      "errors": []
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "charts": {
+        "overflow": 0,
+        "scrollbar": "none",
+        "height": 104,
+        "selected": "云音乐说唱榜 · 第25个榜单名称完整展示测试",
+        "clipped": 0
+      },
+      "artists": {
+        "overflow": 0,
+        "theme": "dark"
+      },
+      "nameBounds": {
+        "top": 645,
+        "bottom": 693,
+        "height": 844,
+        "ellipsis": "clip",
+        "clippers": [],
+        "overflow": 0,
+        "visibleAtCenter": true
+      },
+      "errors": []
+    },
+    {
+      "width": 360,
+      "theme": "light",
+      "charts": {
+        "overflow": 0,
+        "scrollbar": "none",
+        "height": 104,
+        "selected": "云音乐说唱榜 · 第25个榜单名称完整展示测试",
+        "clipped": 0
+      },
+      "artists": {
+        "overflow": 0,
+        "theme": "light"
+      },
+      "nameBounds": {
+        "top": 655,
+        "bottom": 719,
+        "height": 844,
+        "ellipsis": "clip",
+        "clippers": [],
+        "overflow": 0,
+        "visibleAtCenter": true
+      },
+      "errors": []
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "charts": {
+        "overflow": 0,
+        "scrollbar": "none",
+        "height": 104,
+        "selected": "云音乐说唱榜 · 第25个榜单名称完整展示测试",
+        "clipped": 0
+      },
+      "artists": {
+        "overflow": 0,
+        "theme": "dark"
+      },
+      "nameBounds": {
+        "top": 655,
+        "bottom": 719,
+        "height": 844,
+        "ellipsis": "clip",
+        "clippers": [],
+        "overflow": 0,
+        "visibleAtCenter": true
+      },
+      "errors": []
+    }
+  ]
+}

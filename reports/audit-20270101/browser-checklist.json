@@ -1,0 +1,1038 @@
+[
+  {
+    "suite": "Mock",
+    "title": "搜索、播放控制与进度条具备可访问名称",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "所有可见按钮都有可访问名称",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "键盘可聚焦搜索框并提交查询",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "artist search stays inside the panel at tablet and small desktop widths",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "late artist pages cannot replace the last filter selection",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "clearing artist search invalidates late artist and album responses",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "desktop Trending labels a New Songs fallback only after a failure and retries the selected window",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "desktop official chart clears obsolete tracks, reports upstream failure and retries the selected chart",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "desktop official charts: 25 entries stay inside their slot and tabs remain clickable",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "desktop Trending: an older response cannot replace the selected filter",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "desktop New Songs: an older response cannot replace the selected filter",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "首页加载：布局、搜索入口与播放器控制可见，无横向溢出",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "搜索 → 播放 → 暂停 → 恢复",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "切歌与快速连点下一首：最终只播放最后一次选择",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "Seek：点击进度条 50% 后真实音频时间跳转并继续播放",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "歌词：随当前歌曲加载并高亮推进，切歌后歌词同步切换",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "收藏：喜欢后进入收藏页可见，刷新后保持",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "播放历史：播过的歌曲进入最近播放并刷新后保持",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "歌词降级：纯音乐与无歌词返回明确提示而不是崩溃",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "the deployed CSP allows the built app without violations",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "desktop sidebar navigation renders each page with reduced motion",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "home artist cards display complete long names at tablet and desktop widths",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "真实音频跳到末尾不会上报完播，从头播放才会上报",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "playback recovery: missing primary → verified gateway WAV",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "playback recovery: stalled primary → verified gateway WAV",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "single source: a hung first media request gets one fresh standard-quality retry",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "homepage: use playable catalog entries before applying the card limit",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "音频、歌词与播放器展示在同一曲目内同步推进，切歌后同时更新",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "音频、歌词与播放器展示在同一曲目内同步推进，切歌后同时更新",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "the first search stays public until a visitor explicitly enables personalization",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "opting out in one tab immediately disables uploads in another tab",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "cached and refreshed account profiles render local initials without loading remote avatars",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "an erasure identity conflict preserves the anonymous profile ID for retry",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "account erasure applies the returned epoch to subsequent behavior events",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "local data clearing closes another app tab’s music database and lets it reopen empty",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "blocked local data clearing reports failure and can be retried after the blocker closes",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "desktop Songs: 403 → retry → results",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "desktop Songs: 429 → retry → results",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "desktop Songs: 503 → retry → results",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "desktop Songs: network → retry → results",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "desktop Playlists: 403 → retry → results",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "desktop Playlists: 429 → retry → results",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "desktop Playlists: 503 → retry → results",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "desktop Playlists: network → retry → results",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "desktop MV: 403 → retry → results",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "desktop MV: 429 → retry → results",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "desktop MV: 503 → retry → results",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "desktop MV: network → retry → results",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "desktop empty playlist and MV searches have an empty state, not an error or blank panel",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "desktop long title and artist wrap in rows and expanded player without horizontal overflow",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "pause cancels the selected song while the cover is in flight",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "rapid row selections followed by Next cannot be reversed by the cover flights",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "取流中暂停：迟到的 URL 不得在用户暂停后自动起播",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "快速切歌：旧歌慢响应晚到不覆盖新歌状态",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "播放 403：给出明确错误提示，页面与播放器保持可用",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "播放 429：提示限流原因，不产生未捕获异常",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "播放 404：提示曲目无可用音源，页面保持可用",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "播放 503：提示服务降级，不静默卡死",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "播放挂起超时：不得无限加载，需给出网络错误提示",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "播放连接中断：提示网络错误而不是静默卡死",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "搜索 429：显示可重试错误态，而不是伪装成空结果",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "搜索 403：显示上游错误态",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "搜索断网：显示网络错误态",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "快速改搜索词：旧慢请求晚到不覆盖新结果",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "搜索空结果与异常 JSON：明确空态，不崩溃",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "主要路由可加载：首页",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "主要路由可加载：搜索",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "主要路由可加载：收藏",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "主要路由可加载：最近播放",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "主要路由可加载：榜单",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "主要路由可加载：MV 列表",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "主要路由可加载：歌手",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "主要路由可加载：新专辑",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "主要路由可加载：下载",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "主要路由可加载：本地音乐",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "主要路由可加载：设置",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "主要路由可加载：歌单",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "侧边栏切换路由：连续切换不白屏",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "未知路由显示 404 而不是白屏",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "匿名模式：页面不存在登录死入口",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "a superseded desktop suggestion failure preserves the current suggestions",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "a timed-out search keeps its retry panel when all fallbacks are empty and recovers",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "a partial timeout keeps matching songs visible without the retry panel",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "successful empty searches still use the ordinary empty state",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "the compatibility fallback can provide songs after a primary timeout",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "a timed-out search keeps its retry panel when all fallbacks are empty and recovers",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "a partial timeout keeps matching songs visible without the retry panel",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "successful empty searches still use the ordinary empty state",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "the compatibility fallback can provide songs after a primary timeout",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "桌面端：多维度分组颜色区分、相斥替换、雷达图标极简对齐、音频稳定播放、搜索提交",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "移动端：多角度Tag支援与相斥替换、不同组别颜色区分、单曲列表与音频起播核验",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "mobile artist search and return controls have names and complete the search flow",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "mobile charts clear tracks when switching in either direction and distinguish failures from empty results",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "mobile chart category changes ignore a late response for the previously selected category",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "mobile official chart clears obsolete tracks, reports upstream failure and retries the selected chart",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "mobile official charts: 25 entries wrap vertically with no horizontal carousel",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "mobile artist filters keep stable touch targets and let users reach and reset the last initial",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "mobile home artist names wrap completely without widening the page",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "mobile favorites deep link selects Recent and restores the tab after history navigation",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "mobile playlist and MV favorites are visible, openable and removable without liked songs",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "mobile liked songs play from a native button and can be removed independently",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "mobile search and Style Radar expose full-size, localized controls",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "mobile suggestions disappear when the query changes and return for the current query",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "a pending mobile playlist does not replace playback after select a song",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "a pending mobile playlist does not replace playback after pause",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "nexus 429 与真实空结果区分，重试可恢复",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "nexus 403 与真实空结果区分，重试可恢复",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "nexus 503 与真实空结果区分，重试可恢复",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "nexus network 与真实空结果区分，重试可恢复",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "cloudsearch 错误覆盖歌曲、歌单和 MV，重试保持所选 Tab",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "长曲名在结果与播放器完整换行且控件保持可用",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "真正空结果仍显示空态，没有重试错误面板",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "nexus 429 与真实空结果区分，重试可恢复",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "nexus 403 与真实空结果区分，重试可恢复",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "nexus 503 与真实空结果区分，重试可恢复",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "nexus network 与真实空结果区分，重试可恢复",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "cloudsearch 错误覆盖歌曲、歌单和 MV，重试保持所选 Tab",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "长曲名在结果与播放器完整换行且控件保持可用",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "真正空结果仍显示空态，没有重试错误面板",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "Songs: HTTP 503 → retry → results retains the selected tab",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "Playlists: HTTP 503 → retry → results retains the selected tab",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "MV: HTTP 503 → retry → results retains the selected tab",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "slow URL load → mini Cancel → late successful response never autoplays",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "expanded cover and lyrics views show complete long titles and artists without horizontal overflow",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "Songs: HTTP 503 → retry → results retains the selected tab",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "Playlists: HTTP 503 → retry → results retains the selected tab",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "MV: HTTP 503 → retry → results retains the selected tab",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "slow URL load → mini Cancel → late successful response never autoplays",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "expanded cover and lyrics views show complete long titles and artists without horizontal overflow",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "移动端搜索结果可见且无横向溢出",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "移动端点击结果可真实播放，再次点击可暂停",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "移动端核心控件具备可访问名称",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "mobile recommendation switches have named, full-size touch targets",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Mock",
+    "title": "移动端页面 lang 与 viewport 正确设置",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Local Pages",
+    "title": "local gateway: search → media GET → seek → resume",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Local Pages",
+    "title": "local gateway: probe on demand and resume the same recording at standard quality",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Local Pages",
+    "title": "local gateway: favorites keep the recording after a reload",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Local Pages",
+    "title": "local gateway: import a WAV, reload the queue and play offline",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Local Pages",
+    "title": "local gateway: nonzero media ranges, EOF and missing track are distinct",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Local Pages",
+    "title": "local gateway: mobile search → switch tracks → pause and resume",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Public Pages",
+    "title": "local gateway: search → media GET → seek → resume",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Public Pages",
+    "title": "local gateway: probe on demand and resume the same recording at standard quality",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Public Pages",
+    "title": "local gateway: favorites keep the recording after a reload",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Public Pages",
+    "title": "local gateway: import a WAV, reload the queue and play offline",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Public Pages",
+    "title": "local gateway: nonzero media ranges, EOF and missing track are distinct",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Public Pages",
+    "title": "local gateway: mobile search → switch tracks → pause and resume",
+    "project": "mobile-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Public Motion",
+    "title": "real public media and lyrics remain visible after pause and track switch",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  },
+  {
+    "suite": "Public Motion",
+    "title": "real public media and lyrics remain visible after pause and track switch",
+    "project": "desktop-chromium",
+    "status": "expected",
+    "attempts": 1
+  }
+]

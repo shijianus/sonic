@@ -1,0 +1,80 @@
+player/src/pages\album.vue:158:          <p v-if="!showDesc" class="text-primary/80 line-clamp-3">{{ state.info.description }}</p>
+player/src/pages\artist.vue:354:            <p class="text-primary/70 line-clamp-3 text-sm leading-relaxed">
+player/src/pages\artist.vue:417:                <p class="truncate text-sm font-medium">{{ al.name }}</p>
+player/src/pages\artist.vue:418:                <p class="text-primary/50 mt-1 truncate text-xs">
+player/src/pages\index.vue:552:                    <h3 class="line-clamp-1 text-base font-bold tracking-tight text-white drop-shadow-md sm:text-lg lg:text-xl">
+player/src/components\Account\SidebarAccount.vue:203:            <span class="text-xs font-semibold text-primary truncate">
+player/src/components\Account\SidebarAccount.vue:213:          <span class="mt-0.5 text-[11px] text-primary/45 truncate font-normal">
+player/src/components\Account\SidebarAccount.vue:262:              <span class="text-xs font-bold text-primary truncate leading-tight">{{ displayName }}</span>
+player/src/components\Account\SidebarAccount.vue:263:              <span class="text-[11px] text-primary/50 truncate leading-tight mt-0.5">{{ displayEmail }}</span>
+player/src/components\Account\SidebarAccount.vue:279:              <span class="truncate">{{ $t('account.manageProfile') || '个人中心与账号设置' }}</span>
+player/src/components\Account\SidebarAccount.vue:289:              <span class="truncate">{{ $t('account.openMail') || '打开 EpoMail 邮箱' }}</span>
+player/src/components\Account\SidebarAccount.vue:299:              <span class="truncate">{{ $t('account.syncAccount') || '同步账户状态' }}</span>
+player/src/components\Account\SidebarAccount.vue:308:              <span class="truncate">{{ $t('layout.aside.menu.settings') || '偏好设置' }}</span>
+player/src/components\Comments\SongCommentsDialog.vue:265:                    <span class="comment-name truncate text-sm font-semibold">
+player/src/pages\mv-list.vue:300:                class="text-primary line-clamp-1 text-sm font-semibold tracking-tight transition-colors group-hover:text-sky-400 sm:text-base"
+player/src/pages\mv-list.vue:308:                class="text-primary/70 line-clamp-2 my-1.5 text-xs leading-relaxed sm:text-[13px] min-h-[2.4em]"
+player/src/pages\mv-list.vue:320:                class="mt-auto flex items-center gap-1.5 pt-1 text-[11px] text-primary/60 sm:text-xs truncate"
+player/src/pages\mv-list.vue:323:                  class="font-medium text-primary/80 hover:text-sky-400 truncate max-w-[160px] sm:max-w-[220px]"
+player/src/components\Dialog\AddToPlaylistDialog.vue:111:        <p v-if="song" class="text-primary/70 mb-3 truncate text-xs">
+player/src/components\Dialog\AddToPlaylistDialog.vue:128:              <span class="text-primary block truncate text-[13px] font-medium">{{ pl.name }}</span>
+player/src/components\Dialog\DownloadQualityDialog.vue:386:                  class="line-clamp-1 text-[15px] font-semibold text-primary"
+player/src/components\Dialog\DownloadQualityDialog.vue:390:                <p class="mt-0.5 truncate text-[13px] text-primary/70 font-medium">
+player/src/components\Dialog\DownloadQualityDialog.vue:439:                      <span class="text-[13px] font-normal text-primary/55 truncate">
+player/src/components\Dialog\DownloadQualityDialog.vue:444:                      <span class="text-[13px] font-medium text-primary/60 truncate">
+player/src/pages\mv-player.vue:1390:                  :class="isDescExpanded ? '' : 'line-clamp-2'"
+player/src/pages\mv-player.vue:1593:                          <span class="text-primary text-xs font-semibold truncate">{{ c.username }}</span>
+player/src/pages\mv-player.vue:1746:                          class="line-clamp-1 font-semibold text-xs leading-snug text-primary group-hover:text-sky-400 transition-colors"
+player/src/pages\mv-player.vue:1751:                        <p class="text-primary/50 truncate text-[11px] mt-0.5" :title="tr.description">
+player/src/pages\mv-player.vue:1755:                      <div class="text-[10px] text-primary/40 truncate mt-1 flex items-center gap-1.5">
+player/src/pages\mv-player.vue:1756:                        <span class="truncate max-w-[90px]">{{ tr.artist }}</span>
+player/src/pages\mv-player.vue:1811:                        class="text-primary line-clamp-2 text-xs sm:text-[13px] font-semibold leading-snug transition-colors group-hover:text-sky-400"
+player/src/pages\mv-player.vue:1816:                      <p class="text-primary/60 hover:text-sky-400 truncate text-[11px] mt-1" :title="mv.artist">
+player/src/pages\mv-player.vue:1820:                    <p class="text-primary/45 text-[10px] truncate">
+player/src/pages\mobile\album.vue:176:                <h1 class="mb-2 line-clamp-2 text-lg leading-tight font-bold text-accent">
+player/src/pages\mobile\album.vue:208:              :class="state.showFullDesc ? '' : 'line-clamp-2'"
+player/src/components\Mobile\MiniPlayerMobile.vue:128:              class="text-primary truncate text-sm font-medium"
+player/src/components\Mobile\MiniPlayerMobile.vue:132:            <p v-if="footerLyrics.modes.includes('trans')" class="text-primary/70 truncate text-xs">
+player/src/components\Mobile\MiniPlayerMobile.vue:135:            <p v-if="footerLyrics.modes.includes('roma')" class="text-primary/70 truncate text-xs">
+player/src/pages\mobile\artist.vue:241:              class="mb-4 line-clamp-2 max-w-xs text-center text-xs leading-relaxed text-accent/60"
+player/src/pages\mobile\artist.vue:345:                  <p class="text-primary truncate text-xs font-medium">{{ album.name }}</p>
+player/src/pages\new-albums.vue:130:            <p class="text-primary truncate text-sm font-medium">{{ album.name }}</p>
+player/src/pages\new-albums.vue:133:              class="text-primary/60 hover:text-primary truncate text-xs"
+player/src/pages\playlist.vue:605:                    class="text-primary mb-4 line-clamp-2 text-xl leading-tight font-bold lg:text-4xl xl:text-5xl"
+player/src/pages\playlist.vue:634:                    class="text-primary/70 mb-6 line-clamp-2 text-sm leading-relaxed lg:text-base"
+player/src/pages\playlist.vue:1147:                    class="text-primary mb-1.5 line-clamp-2 text-sm leading-snug font-semibold transition-colors group-hover:text-sky-400"
+player/src/pages\mobile\index.vue:395:                  <h3 v-if="item.description" class="line-clamp-1 text-sm font-bold text-white drop-shadow">
+player/src/pages\search.vue:329:              <span class="text-primary truncate font-medium">{{ sug.text }}</span>
+player/src/pages\search.vue:366:              <span class="max-w-[140px] truncate">{{ keyword }}</span>
+player/src/pages\search.vue:590:                  class="block truncate text-sm transition-colors duration-200"
+player/src/pages\song.vue:295:                    <p class="text-primary truncate text-sm font-medium group-hover:text-sky-300">
+player/src/pages\song.vue:298:                    <p class="text-primary/60 truncate text-xs">{{ song.artist }}</p>
+player/src/pages\song.vue:301:                      class="text-primary/45 mt-0.5 truncate text-[11px]"
+player/src/pages\song.vue:343:                    class="text-primary mt-2 truncate text-xs font-medium group-hover:text-sky-300"
+player/src/pages\song.vue:347:                  <p class="text-primary/50 truncate text-xs">{{ $t('song.trackCount', { count: pl.trackCount }) }}</p>
+player/src/pages\settings.vue:169:              <span class="truncate">{{ opt.label }}</span>
+player/src/pages\settings.vue:212:                <span class="text-xs font-semibold text-primary truncate">
+player/src/pages\settings.vue:215:                <span class="text-[11px] text-primary/45 truncate">
+player/src/pages\mobile\mv-list.vue:142:            <h3 class="text-primary line-clamp-1 text-sm font-semibold tracking-tight transition-colors group-hover:text-sky-400">
+player/src/pages\mobile\mv-list.vue:145:            <p class="text-primary/70 line-clamp-2 my-1 text-xs leading-relaxed min-h-[2.4em]">
+player/src/pages\mobile\mv-list.vue:149:              <span class="truncate font-medium text-primary/80 max-w-[120px]">{{ m.artist }}</span>
+player/src/pages\mobile\mv-player.vue:637:              :class="state.isDescExpanded ? '' : 'line-clamp-2'"
+player/src/pages\mobile\mv-player.vue:733:                  <h4 class="line-clamp-1 font-semibold text-xs leading-tight text-primary group-hover:text-sky-400">
+player/src/pages\mobile\mv-player.vue:736:                  <p class="text-primary/50 truncate text-[10px] mt-0.5">
+player/src/pages\mobile\mv-player.vue:740:                <div class="text-[9px] text-primary/40 truncate mt-0.5 flex items-center gap-1">
+player/src/pages\mobile\mv-player.vue:741:                  <span class="truncate max-w-[70px]">{{ tr.artist }}</span>
+player/src/pages\mobile\mv-player.vue:774:                <h4 class="line-clamp-2 text-xs font-semibold text-primary leading-tight">
+player/src/pages\mobile\mv-player.vue:777:                <p class="text-[11px] text-primary/60 truncate mt-0.5">{{ m.artist }}</p>
+player/src/pages\mobile\mv-player.vue:779:              <p class="text-[10px] text-primary/40 truncate">
+player/src/components\Search\SearchMVs.vue:147:              class="truncate text-sm font-medium text-white transition-colors group-hover:text-sky-300"
+player/src/components\Search\SearchMVs.vue:151:            <p class="mt-0.5 truncate text-[11px] text-white/70">{{ mv.artist }}</p>
+player/src/pages\mobile\playlist.vue:315:                <h1 class="mb-2 line-clamp-2 text-lg leading-tight font-bold text-accent">
+player/src/pages\mobile\playlist.vue:353:              :class="state.showFullDesc ? '' : 'line-clamp-2'"
+player/src/pages\mobile\playlist.vue:513:                <p class="mt-1.5 line-clamp-1 text-xs font-medium text-primary">
+player/src/components\Search\SearchPlaylists.vue:131:            <p class="line-clamp-2 text-xs leading-tight font-medium text-white">{{ pl.name }}</p>
+player/src/components\Search\SearchPlaylists.vue:148:          <p class="text-primary/50 mt-0.5 truncate text-xs">{{ pl.creator }}</p>
+player/src/pages\mobile\search.vue:638:              <span class="text-primary/80 max-w-[130px] truncate">{{ keyword }}</span>
+player/src/pages\mobile\search.vue:739:            <span class="text-primary/75 min-w-0 flex-1 truncate text-sm">
+player/src/pages\mobile\song.vue:131:            <h1 class="text-primary truncate text-lg font-bold">{{ state.name }}</h1>
+player/src/pages\mobile\song.vue:132:            <p class="truncate text-xs text-blue-300">{{ state.artist }}</p>
+player/src/pages\mobile\song.vue:133:            <p class="truncate text-[11px] text-blue-400">{{ state.album }}</p>

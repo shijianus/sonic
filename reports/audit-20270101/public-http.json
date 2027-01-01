@@ -1,0 +1,27 @@
+{
+  "ok": true,
+  "checkedAt": "2027-01-01T16:19:29.654Z",
+  "base": "https://3c5c4626.sonic-staging.pages.dev",
+  "manifest": {
+    "schemaVersion": 1,
+    "baseCommit": "f85c2814d83e3d53b57a944eb8f52e4b9d2bb9d2",
+    "sourceDigest": "257a424451ced8cc4b3aa3bdffec66f99c3c874aa8eef13dd4acdacd0d150f7c",
+    "releaseId": "f85c2814d83e3d53b57a944eb8f52e4b9d2bb9d2",
+    "buildTime": "2027-01-01T16:16:17.000Z",
+    "dirty": false
+  },
+  "wavSha256": "40f746d87257288a8a1c9b816740f53d62e72b8d04cbec8a45b20ab7c9734888",
+  "checks": [
+    "public release manifest matches committed clean candidate",
+    "search returns only three first-party synthetic recordings",
+    "actual public media GET returns complete 240044-byte WAV",
+    "public range 0-43 exact bytes",
+    "public range 16000-16031 exact bytes",
+    "public range 120044-120059 exact bytes",
+    "public range 240028-240043 exact bytes",
+    "EOF returns 416 and correct total",
+    "HEAD has no body",
+    "disabled commercial source rejected before any media fetch",
+    "preview explicitly reports open synthetic test mode"
+  ]
+}

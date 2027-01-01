@@ -1,0 +1,1021 @@
+[
+  {
+    "id": "aggregate",
+    "command": [
+      "npm",
+      "test"
+    ],
+    "startedAt": "2027-01-01T15:52:55.288Z",
+    "endedAt": "2027-01-01T15:56:11.403Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "root-full",
+    "command": [
+      "vitest",
+      "run",
+      "--maxWorkers=1",
+      "--reporter=default",
+      "--reporter=json",
+      "--outputFile.json=reports/audit-current/review-20270101/root-full.json"
+    ],
+    "startedAt": "2027-01-01T15:52:55.337Z",
+    "endedAt": "2027-01-01T15:55:30.984Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "player-full",
+    "command": [
+      "vitest",
+      "run",
+      "--maxWorkers=1",
+      "--reporter=default",
+      "--reporter=json",
+      "--outputFile.json=../reports/audit-current/review-20270101/player-full.json"
+    ],
+    "startedAt": "2027-01-01T15:52:55.345Z",
+    "endedAt": "2027-01-01T15:54:55.504Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "lint",
+    "command": [
+      "npm",
+      "run",
+      "lint"
+    ],
+    "startedAt": "2027-01-01T15:52:55.370Z",
+    "endedAt": "2027-01-01T15:53:15.545Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "cf-whoami",
+    "command": [
+      "node_modules/wrangler/bin/wrangler.js",
+      "whoami",
+      "--json"
+    ],
+    "startedAt": "2027-01-01T15:53:15.341Z",
+    "endedAt": "2027-01-01T15:53:19.239Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "audit-root",
+    "command": [
+      "npm",
+      "audit",
+      "--json"
+    ],
+    "startedAt": "2027-01-01T15:53:51.880Z",
+    "endedAt": "2027-01-01T15:53:56.466Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "audit-player",
+    "command": [
+      "pnpm",
+      "audit",
+      "--json"
+    ],
+    "startedAt": "2027-01-01T15:53:56.680Z",
+    "endedAt": "2027-01-01T15:53:58.681Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "audit-sidecar",
+    "command": [
+      "npm",
+      "--prefix",
+      "ncm-sidecar",
+      "audit",
+      "--json"
+    ],
+    "startedAt": "2027-01-01T15:53:58.879Z",
+    "endedAt": "2027-01-01T15:54:02.790Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "build-before",
+    "command": [
+      "npm",
+      "run",
+      "build"
+    ],
+    "startedAt": "2027-01-01T15:54:13.067Z",
+    "endedAt": "2027-01-01T15:54:46.993Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "engine-build",
+    "command": [
+      "npm",
+      "run",
+      "build:engine"
+    ],
+    "startedAt": "2027-01-01T15:55:06.764Z",
+    "endedAt": "2027-01-01T15:55:09.601Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "home-name-before",
+    "command": [
+      "player/node_modules/@playwright/test/cli.js",
+      "test",
+      "home-name-layout.spec.ts",
+      "--reporter=list,json",
+      "--output=../reports/audit-current/review-20270101/home-before-artifacts"
+    ],
+    "startedAt": "2027-01-01T15:55:06.786Z",
+    "endedAt": "2027-01-01T15:55:23.320Z",
+    "exitCode": 1,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "bare-metal",
+    "command": [
+      "--test",
+      "tests/bare-metal-engine.test.mjs"
+    ],
+    "startedAt": "2027-01-01T15:55:09.822Z",
+    "endedAt": "2027-01-01T15:55:10.700Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "built-http",
+    "command": [
+      "--experimental-sqlite",
+      "scripts/verify-built-release.mjs"
+    ],
+    "startedAt": "2027-01-01T15:55:10.900Z",
+    "endedAt": "2027-01-01T15:55:11.550Z",
+    "exitCode": 1,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "build-after",
+    "command": [
+      "npm",
+      "run",
+      "build"
+    ],
+    "startedAt": "2027-01-01T15:55:38.180Z",
+    "endedAt": "2027-01-01T15:56:06.873Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "home-name-after",
+    "command": [
+      "player/node_modules/@playwright/test/cli.js",
+      "test",
+      "home-name-layout.spec.ts",
+      "--reporter=list,json",
+      "--output=../reports/audit-current/review-20270101/home-after-artifacts"
+    ],
+    "startedAt": "2027-01-01T15:56:23.965Z",
+    "endedAt": "2027-01-01T15:56:41.213Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "edge",
+    "command": [
+      "scripts/verify-local-edge.mjs"
+    ],
+    "startedAt": "2027-01-01T15:56:24.008Z",
+    "endedAt": "2027-01-01T15:56:34.283Z",
+    "exitCode": 1,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "lint-after",
+    "command": [
+      "npm",
+      "run",
+      "lint"
+    ],
+    "startedAt": "2027-01-01T15:56:24.060Z",
+    "endedAt": "2027-01-01T15:56:40.625Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "load",
+    "command": [
+      "npm",
+      "run",
+      "test:load"
+    ],
+    "startedAt": "2027-01-01T15:56:34.522Z",
+    "endedAt": "2027-01-01T15:56:38.886Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "observability",
+    "command": [
+      "npm",
+      "run",
+      "test:observability"
+    ],
+    "startedAt": "2027-01-01T15:56:39.080Z",
+    "endedAt": "2027-01-01T15:56:40.440Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "eval-recommend",
+    "command": [
+      "npm",
+      "run",
+      "eval:recommend"
+    ],
+    "startedAt": "2027-01-01T15:56:40.634Z",
+    "endedAt": "2027-01-01T15:56:42.686Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "typecheck-after",
+    "command": [
+      "npm",
+      "run",
+      "typecheck"
+    ],
+    "startedAt": "2027-01-01T15:56:40.813Z",
+    "endedAt": "2027-01-01T15:56:58.213Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "eval-multi",
+    "command": [
+      "npm",
+      "run",
+      "eval:multi-entity"
+    ],
+    "startedAt": "2027-01-01T15:56:42.874Z",
+    "endedAt": "2027-01-01T15:56:45.602Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "clean-install-root",
+    "command": [
+      "npm",
+      "ci"
+    ],
+    "startedAt": "2027-01-01T15:57:41.757Z",
+    "endedAt": "2027-01-01T15:57:52.108Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "clean-install-player",
+    "command": [
+      "pnpm",
+      "install",
+      "--frozen-lockfile",
+      "--offline"
+    ],
+    "startedAt": "2027-01-01T15:57:52.297Z",
+    "endedAt": "2027-01-01T15:58:12.543Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "clean-build",
+    "command": [
+      "npm",
+      "run",
+      "build"
+    ],
+    "startedAt": "2027-01-01T15:58:12.815Z",
+    "endedAt": "2027-01-01T15:58:57.381Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "visual",
+    "command": [
+      ".zcode/review-20270101/visual.mjs"
+    ],
+    "startedAt": "2027-01-01T15:58:19.795Z",
+    "endedAt": "2027-01-01T15:58:40.382Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "clean-engine",
+    "command": [
+      "npm",
+      "run",
+      "build:engine"
+    ],
+    "startedAt": "2027-01-01T15:58:57.617Z",
+    "endedAt": "2027-01-01T15:59:01.865Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "clean-runtime",
+    "command": [
+      "--experimental-sqlite",
+      "scripts/verify-built-release.mjs"
+    ],
+    "startedAt": "2027-01-01T15:59:02.315Z",
+    "endedAt": "2027-01-01T15:59:07.145Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "clean-edge",
+    "command": [
+      "scripts/verify-local-edge.mjs"
+    ],
+    "startedAt": "2027-01-01T15:59:07.384Z",
+    "endedAt": "2027-01-01T15:59:33.770Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "clean-pages-tree",
+    "command": [
+      "npm",
+      "run",
+      "verify:pages-deploy"
+    ],
+    "startedAt": "2027-01-01T15:59:33.991Z",
+    "endedAt": "2027-01-01T15:59:39.443Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "home-build-final",
+    "command": [
+      "npm",
+      "run",
+      "build"
+    ],
+    "startedAt": "2027-01-01T15:59:35.224Z",
+    "endedAt": "2027-01-01T16:00:10.299Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "clean-package",
+    "command": [
+      "scripts/package-release.mjs"
+    ],
+    "startedAt": "2027-01-01T15:59:39.657Z",
+    "endedAt": "2027-01-01T15:59:46.654Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "home-name-final",
+    "command": [
+      "player/node_modules/@playwright/test/cli.js",
+      "test",
+      "home-name-layout",
+      "--reporter=list,json",
+      "--output=../reports/audit-current/review-20270101/home-final-artifacts"
+    ],
+    "startedAt": "2027-01-01T16:00:10.516Z",
+    "endedAt": "2027-01-01T16:00:31.924Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "content-build",
+    "command": [
+      "npm",
+      "run",
+      "build"
+    ],
+    "startedAt": "2027-01-01T16:02:47.003Z",
+    "endedAt": "2027-01-01T16:03:21.180Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "content-lint",
+    "command": [
+      "npm",
+      "run",
+      "lint"
+    ],
+    "startedAt": "2027-01-01T16:02:57.088Z",
+    "endedAt": "2027-01-01T16:03:17.050Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "content-typecheck",
+    "command": [
+      "npm",
+      "run",
+      "typecheck"
+    ],
+    "startedAt": "2027-01-01T16:03:17.328Z",
+    "endedAt": "2027-01-01T16:03:39.759Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "content-names",
+    "command": [
+      "player/node_modules/@playwright/test/cli.js",
+      "test",
+      "home-name-layout",
+      "--reporter=list,json",
+      "--output=../reports/audit-current/review-20270101/content-artifacts"
+    ],
+    "startedAt": "2027-01-01T16:03:21.383Z",
+    "endedAt": "2027-01-01T16:03:45.331Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "final-clean-build",
+    "command": [
+      "npm",
+      "run",
+      "build"
+    ],
+    "startedAt": "2027-01-01T16:04:41.521Z",
+    "endedAt": "2027-01-01T16:05:16.157Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "final-aggregate",
+    "command": [
+      "npm",
+      "test"
+    ],
+    "startedAt": "2027-01-01T16:04:50.936Z",
+    "endedAt": "2027-01-01T16:08:48.813Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "final-clean-engine",
+    "command": [
+      "npm",
+      "run",
+      "build:engine"
+    ],
+    "startedAt": "2027-01-01T16:05:16.371Z",
+    "endedAt": "2027-01-01T16:05:19.619Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "final-runtime",
+    "command": [
+      "--experimental-sqlite",
+      "scripts/verify-built-release.mjs"
+    ],
+    "startedAt": "2027-01-01T16:05:19.853Z",
+    "endedAt": "2027-01-01T16:05:24.448Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "final-edge",
+    "command": [
+      "scripts/verify-local-edge.mjs"
+    ],
+    "startedAt": "2027-01-01T16:05:24.626Z",
+    "endedAt": "2027-01-01T16:05:43.337Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "final-pages-tree",
+    "command": [
+      "npm",
+      "run",
+      "verify:pages-deploy"
+    ],
+    "startedAt": "2027-01-01T16:05:43.649Z",
+    "endedAt": "2027-01-01T16:05:47.504Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "final-package",
+    "command": [
+      "scripts/package-release.mjs"
+    ],
+    "startedAt": "2027-01-01T16:05:47.700Z",
+    "endedAt": "2027-01-01T16:05:52.866Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "final-clean-mock",
+    "command": [
+      "../../../.zcode/review-20270101/browser-clean.mjs",
+      "mock"
+    ],
+    "startedAt": "2027-01-01T16:05:50.719Z",
+    "endedAt": "2027-01-01T16:12:39.625Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "cf-deploy-final",
+    "command": [
+      "../../../.zcode/review-20270101/deploy-preview.mjs"
+    ],
+    "startedAt": "2027-01-01T16:05:57.660Z",
+    "endedAt": "2027-01-01T16:06:25.446Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "archive-root",
+    "command": [
+      "npm",
+      "ci",
+      "--offline"
+    ],
+    "startedAt": "2027-01-01T16:06:38.621Z",
+    "endedAt": "2027-01-01T16:06:52.991Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "archive-player",
+    "command": [
+      "pnpm",
+      "install",
+      "--offline",
+      "--frozen-lockfile"
+    ],
+    "startedAt": "2027-01-01T16:06:53.295Z",
+    "endedAt": "2027-01-01T16:07:13.277Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "online-http",
+    "command": [
+      ".zcode/review-20270101/online-http.mjs"
+    ],
+    "startedAt": "2027-01-01T16:07:03.452Z",
+    "endedAt": "2027-01-01T16:07:09.721Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "online-browser",
+    "command": [
+      "player/node_modules/@playwright/test/cli.js",
+      "test",
+      "--config=.zcode/review-20270101/online.config.ts"
+    ],
+    "startedAt": "2027-01-01T16:07:10.151Z",
+    "endedAt": "2027-01-01T16:08:38.637Z",
+    "exitCode": 1,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "archive-build",
+    "command": [
+      "npm",
+      "run",
+      "build"
+    ],
+    "startedAt": "2027-01-01T16:07:13.461Z",
+    "endedAt": "2027-01-01T16:10:16.854Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "online-motion",
+    "command": [
+      "player/node_modules/@playwright/test/cli.js",
+      "test",
+      "--config=.zcode/review-20270101/online-motion.config.ts"
+    ],
+    "startedAt": "2027-01-01T16:08:38.857Z",
+    "endedAt": "2027-01-01T16:09:11.706Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "visual-stable-final",
+    "command": [
+      ".zcode/review-20270101/visual.mjs"
+    ],
+    "startedAt": "2027-01-01T16:08:46.999Z",
+    "endedAt": "2027-01-01T16:09:29.037Z",
+    "exitCode": 1,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "final-player",
+    "command": [
+      "vitest",
+      "run",
+      "--maxWorkers=1",
+      "--reporter=default",
+      "--reporter=json",
+      "--outputFile.json=../../../../reports/audit-current/review-20270101/final-player.json"
+    ],
+    "startedAt": "2027-01-01T16:08:49.077Z",
+    "endedAt": "2027-01-01T16:11:21.314Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "archive-engine",
+    "command": [
+      "npm",
+      "run",
+      "build:engine"
+    ],
+    "startedAt": "2027-01-01T16:10:17.153Z",
+    "endedAt": "2027-01-01T16:10:20.512Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "visual-stable-complete",
+    "command": [
+      ".zcode/review-20270101/visual.mjs"
+    ],
+    "startedAt": "2027-01-01T16:10:45.070Z",
+    "endedAt": "2027-01-01T16:11:00.236Z",
+    "exitCode": 1,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "visual-diagnostics",
+    "command": [
+      ".zcode/review-20270101/visual.mjs"
+    ],
+    "startedAt": "2027-01-01T16:12:07.587Z",
+    "endedAt": "2027-01-01T16:12:21.978Z",
+    "exitCode": 1,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "visual-scrolled",
+    "command": [
+      ".zcode/review-20270101/visual.mjs"
+    ],
+    "startedAt": "2027-01-01T16:13:48.353Z",
+    "endedAt": "2027-01-01T16:14:04.726Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "online-browser-recheck",
+    "command": [
+      "player/node_modules/@playwright/test/cli.js",
+      "test",
+      "--config=.zcode/review-20270101/online.config.ts",
+      "--output=reports/audit-current/review-20270101/online-recheck-artifacts",
+      "--reporter=list,json"
+    ],
+    "startedAt": "2027-01-01T16:15:26.554Z",
+    "endedAt": "2027-01-01T16:16:27.810Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "verified-build",
+    "command": [
+      "npm",
+      "run",
+      "build"
+    ],
+    "startedAt": "2027-01-01T16:16:49.778Z",
+    "endedAt": "2027-01-01T16:17:20.990Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "verified-aggregate",
+    "command": [
+      "npm",
+      "test"
+    ],
+    "startedAt": "2027-01-01T16:16:59.441Z",
+    "endedAt": "2027-01-01T16:20:27.535Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "verified-engine",
+    "command": [
+      "npm",
+      "run",
+      "build:engine"
+    ],
+    "startedAt": "2027-01-01T16:17:21.173Z",
+    "endedAt": "2027-01-01T16:17:23.597Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "verified-package",
+    "command": [
+      "scripts/package-release.mjs"
+    ],
+    "startedAt": "2027-01-01T16:17:23.772Z",
+    "endedAt": "2027-01-01T16:17:28.724Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "verified-runtime",
+    "command": [
+      "--experimental-sqlite",
+      "scripts/verify-built-release.mjs"
+    ],
+    "startedAt": "2027-01-01T16:17:28.896Z",
+    "endedAt": "2027-01-01T16:17:32.669Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "verified-edge",
+    "command": [
+      "scripts/verify-local-edge.mjs"
+    ],
+    "startedAt": "2027-01-01T16:17:32.850Z",
+    "endedAt": "2027-01-01T16:17:50.830Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "verified-pages",
+    "command": [
+      "npm",
+      "run",
+      "verify:pages-deploy"
+    ],
+    "startedAt": "2027-01-01T16:17:51.052Z",
+    "endedAt": "2027-01-01T16:17:55.294Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "verified-lint",
+    "command": [
+      "npm",
+      "run",
+      "lint"
+    ],
+    "startedAt": "2027-01-01T16:17:55.482Z",
+    "endedAt": "2027-01-01T16:18:17.467Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "verified-archive-root",
+    "command": [
+      "npm",
+      "ci",
+      "--offline"
+    ],
+    "startedAt": "2027-01-01T16:18:11.907Z",
+    "endedAt": "2027-01-01T16:18:23.351Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "verified-mock",
+    "command": [
+      "../../../.zcode/review-20270101/browser-verified.mjs",
+      "mock"
+    ],
+    "startedAt": "2027-01-01T16:18:20.246Z",
+    "endedAt": "2027-01-01T16:24:42.783Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "verified-archive-player",
+    "command": [
+      "pnpm",
+      "install",
+      "--offline",
+      "--frozen-lockfile"
+    ],
+    "startedAt": "2027-01-01T16:18:23.537Z",
+    "endedAt": "2027-01-01T16:18:40.825Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "verified-archive-build",
+    "command": [
+      "npm",
+      "run",
+      "build"
+    ],
+    "startedAt": "2027-01-01T16:18:41.022Z",
+    "endedAt": "2027-01-01T16:19:29.529Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "cf-deploy-verified",
+    "command": [
+      "../../../.zcode/review-20270101/deploy-preview.mjs"
+    ],
+    "startedAt": "2027-01-01T16:18:53.088Z",
+    "endedAt": "2027-01-01T16:19:23.141Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "visual-verified",
+    "command": [
+      "../../../.zcode/review-20270101/visual-verified.mjs"
+    ],
+    "startedAt": "2027-01-01T16:19:03.497Z",
+    "endedAt": "2027-01-01T16:19:27.927Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "verified-online-http",
+    "command": [
+      ".zcode/review-20270101/online-http.mjs"
+    ],
+    "startedAt": "2027-01-01T16:19:23.494Z",
+    "endedAt": "2027-01-01T16:19:29.712Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "verified-archive-engine",
+    "command": [
+      "npm",
+      "run",
+      "build:engine"
+    ],
+    "startedAt": "2027-01-01T16:19:29.762Z",
+    "endedAt": "2027-01-01T16:19:32.919Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "verified-player",
+    "command": [
+      "vitest",
+      "run",
+      "--maxWorkers=1",
+      "--reporter=default",
+      "--reporter=json",
+      "--outputFile.json=../../../../reports/audit-current/review-20270101/verified-player.json"
+    ],
+    "startedAt": "2027-01-01T16:20:27.734Z",
+    "endedAt": "2027-01-01T16:22:46.595Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "visual-complete-verified",
+    "command": [
+      "../../../.zcode/review-20270101/visual-verified.mjs"
+    ],
+    "startedAt": "2027-01-01T16:22:54.195Z",
+    "endedAt": "2027-01-01T16:23:13.241Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "verified-online-browser",
+    "command": [
+      "player/node_modules/@playwright/test/cli.js",
+      "test",
+      "--config=.zcode/review-20270101/online-verified.config.ts"
+    ],
+    "startedAt": "2027-01-01T16:24:38.124Z",
+    "endedAt": "2027-01-01T16:25:40.286Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "verified-gateway",
+    "command": [
+      "../../../.zcode/review-20270101/browser-verified.mjs",
+      "gateway"
+    ],
+    "startedAt": "2027-01-01T16:24:42.965Z",
+    "endedAt": "2027-01-01T16:26:02.973Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  },
+  {
+    "id": "verified-online-motion",
+    "command": [
+      "player/node_modules/@playwright/test/cli.js",
+      "test",
+      "--config=.zcode/review-20270101/motion-verified.config.ts"
+    ],
+    "startedAt": "2027-01-01T16:25:40.546Z",
+    "endedAt": "2027-01-01T16:26:14.422Z",
+    "exitCode": 0,
+    "signal": null,
+    "node": "v22.22.2"
+  }
+]
