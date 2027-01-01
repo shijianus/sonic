@@ -74,6 +74,18 @@ export function useDrawerTransition(options: DrawerTransitionOptions) {
 
     gsap.set(drawerRef.value, { display: 'flex', opacity: 1 })
     await nextTick()
+    if (!drawerRef.value) return
+
+    const lyricLines = drawerRef.value.querySelectorAll('.lyric-line')
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      cleanupClones()
+      gsap.set(drawerRef.value, { y: 0, opacity: 1 })
+      gsap.set(drawerRef.value.querySelectorAll('.album-cover, .vinyl-label, .song-info, .lyric-line'), {
+        y: 0, opacity: 1,
+      })
+      if (isPlaying.value) vinylDiscRef.value?.startAlbumRotation()
+      return
+    }
 
     const { footer, cover, label, songInfo } = getTransitionElements()
 
@@ -107,14 +119,14 @@ export function useDrawerTransition(options: DrawerTransitionOptions) {
       // 歌曲信息淡入
       tl.fromTo(songInfo!, { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: 'power2.out' }, '-=0.3')
       // 歌词入场
-      tl.fromTo('.lyric-line', { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, stagger: 0.05, ease: 'power2.out' }, '-=0.2')
+      tl.fromTo(lyricLines, { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, stagger: 0.05, ease: 'power2.out' }, '-=0.2')
     } else {
       // 降级：滑入动画
       const tl = gsap.timeline({ onComplete: () => { if (isPlaying.value) vinylDiscRef.value?.startAlbumRotation() } })
       tl.fromTo(drawerRef.value, { y: '-100%', opacity: 0 }, { y: '0%', opacity: 1, duration: 0.6, ease: 'power3.out' })
-        .fromTo('.album-cover', { y: -60, opacity: 0, scale: 0.8 }, { y: 0, opacity: 1, scale: 1, duration: 0.6, ease: 'power3.out' }, '-=0.4')
-        .fromTo('.song-info', { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: 'power2.out' }, '-=0.4')
-        .fromTo('.lyric-line', { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, stagger: 0.06, ease: 'power2.out' }, '-=0.3')
+        .fromTo(drawerRef.value.querySelectorAll('.album-cover'), { y: -60, opacity: 0, scale: 0.8 }, { y: 0, opacity: 1, scale: 1, duration: 0.6, ease: 'power3.out' }, '-=0.4')
+        .fromTo(drawerRef.value.querySelectorAll('.song-info'), { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: 'power2.out' }, '-=0.4')
+        .fromTo(lyricLines, { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, stagger: 0.06, ease: 'power2.out' }, '-=0.3')
     }
   }
 
@@ -126,6 +138,11 @@ export function useDrawerTransition(options: DrawerTransitionOptions) {
 
     vinylDiscRef.value?.stopAlbumRotation()
     cleanupClones()
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      gsap.set(drawerRef.value, { display: 'none', opacity: 0 })
+      isRendered.value = false
+      return
+    }
 
     const { footer, cover, label } = getTransitionElements()
 

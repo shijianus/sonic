@@ -1,5 +1,9 @@
 import { test, expect, getAudio, expectPlaying, expectPaused } from '../fixtures'
 
+for (const reducedMotion of ['reduce', 'no-preference'] as const) {
+test.describe(`lyrics motion preference: ${reducedMotion}`, () => {
+test.use({ reducedMotion })
+
 test('音频、歌词与播放器展示在同一曲目内同步推进，切歌后同时更新', async ({ page }, testInfo) => {
   await page.goto('/#/search?q=sonic')
   await page.getByTestId('song-row-9001').click()
@@ -19,6 +23,10 @@ test('音频、歌词与播放器展示在同一曲目内同步推进，切歌�
   const lyrics = page.getByTestId('lyrics-container')
   await expect(lyrics).toBeVisible()
   await expect(lyrics).toContainText('Test Song One line 1')
+  if (reducedMotion === 'reduce') {
+    await expect(page.locator('.hero-clone-cover')).toHaveCount(0)
+    await expect(lyrics.locator('.lyric-line.current')).toHaveCSS('opacity', '1')
+  }
   await dialog.getByRole('button', { name: 'Pause', exact: true }).click()
   await expectPaused(page)
   await expect.poll(async () => lyrics.locator('.lyric-line.current').evaluate(line =>
@@ -55,3 +63,5 @@ test('音频、歌词与播放器展示在同一曲目内同步推进，切歌�
   await expect.poll(async () => (await getAudio(page))?.src ?? '', { timeout: 10000 }).toContain('id=9002')
   await expectPlaying(page)
 })
+})
+}
